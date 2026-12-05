@@ -148,7 +148,7 @@ def main():
 
     print("ffmpeg encoder (--jpeg-encoder ffmpeg)")
     if shutil.which("ffmpeg"):
-        for w, h in [(427, 240), (427, 241), (33, 17), (17, 33), (1, 1), (250, 141), (216, 120)]:
+        for w, h in [(427, 240), (427, 241), (33, 17), (17, 33), (1, 1), (1, 17), (17, 1), (250, 141), (216, 120)]:
             src = picture(w, h, w * 7 + h)
             data, opaque = encode_ctex(src.convert("RGBA"), float(w), float(h), jpeg_quality=75,
                                        jpeg_encoder="ffmpeg", jpeg_qscale=5.5)

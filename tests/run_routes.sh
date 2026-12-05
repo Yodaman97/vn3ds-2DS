@@ -11,15 +11,19 @@ mkdir -p "$OUT/proj"
 cp -R examples/demo/game "$OUT/proj/game"
 cp tests/snapshot/route_tests.rpy "$OUT/proj/game/zz_route_tests.rpy"
 tools/vnpack.sh "$OUT/proj" -o "$OUT/build" -q --no-audio
-mkdir -p "$OUT/root"
+mkdir -p "$OUT/root" "$OUT/sdmc/3ds/vn3ds"
 printf 'text_speed = 6\n' > "$OUT/root/settings.cfg"   # instant text
 fail=0
 # engine notices that are not problems
 benign='leaderboard: offline\|open [a-z0-9-]*: \|removed [0-9]* files'
 problems() { grep -E "ERROR|\[log\]" "$1" | grep -v "$benign"; }
 for label in $(grep -oE '^label (ch4_test_[a-z_]+)' tests/snapshot/route_tests.rpy | cut -d' ' -f2); do
-    engine/build-host/vn3ds-host "$OUT/build/snapshot" --label "$label" --root "$OUT/root" > "$OUT/t.txt" 2>&1 || true
-    if problems "$OUT/t.txt" > /dev/null || ! grep -q "Did the birds just stop moving" "$OUT/t.txt"; then
+    # Route assertions inspect transcripts, not pixels. Skip expensive software
+    # drawing so every ending can run within CI; rendering has separate tests.
+    rc=0
+    engine/build-host/vn3ds-host "$OUT/build/snapshot" --no-draw --label "$label" --root "$OUT/root" \
+        --sdmc "$OUT/sdmc" > "$OUT/t.txt" 2>&1 || rc=$?
+    if [ "$rc" -ne 0 ] || problems "$OUT/t.txt" > /dev/null || ! grep -q "Did the birds just stop moving" "$OUT/t.txt"; then
         echo "  FAIL $label"; problems "$OUT/t.txt" | head -3; fail=1
     else
         echo "  ok   $label ($(grep -vcE '^\s+\[' "$OUT/t.txt") lines)"

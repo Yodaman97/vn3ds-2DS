@@ -21,6 +21,9 @@ concurrency:
 
 jobs:
   deploy:
+    # The inherited site/installers still point to upstream. Do not deploy
+    # them from this fork while establishing the v0.3.2 foundation.
+    if: github.repository == 'arminjamak/vn3ds'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

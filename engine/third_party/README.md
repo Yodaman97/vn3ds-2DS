@@ -13,8 +13,9 @@ are left out.
 | `opusfile/` | 0.12    | https://downloads.xiph.org/releases/opus/opusfile-0.12.tar.gz  | `118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b` | BSD-3-Clause, `opusfile/COPYING` |
 
 The checksums match xiph's `SHA256SUMS.txt` next to the tarballs and the
-release notes on GitHub (xiph/opus v1.5.2, xiph/opusfile v0.12). The files
-are unmodified copies from those tarballs.
+release notes on GitHub (xiph/opus v1.5.2, xiph/opusfile v0.12). The Opus and opusfile sources are unmodified copies from those tarballs.
+The PocketPy hashes identify the original release; the fork modifies its header
+as documented below.
 
 ## Build configuration
 
@@ -33,7 +34,8 @@ To update: download the new tarballs, check their SHA-256 against xiph's
 `SHA256SUMS.txt`, copy the same file list over (see `opus.mk` for the `.c`
 files; the headers are the ones they include), and update this table.
 
-pocketpy: the two amalgamated release files, unmodified, built with warnings
+pocketpy: the two amalgamated release files, with the VN3DS-2DS
+`PK_GC_MIN_THRESHOLD` change from 20000 to 2000 (see `../../FORK.md`), built with warnings
 off as one object (`libvnpy.a` on the 3DS, `build-host/tp/pocketpy.o` on the
 desktop); on the 3DS with `PK_ENABLE_OS=0` (no `os` module). It runs a game's
 own screens and Python (`source/pyscreen.c`).

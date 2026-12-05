@@ -1,3 +1,21 @@
+# VN3DS-2DS community fork
+
+Based on [arminjamak/vn3ds](https://github.com/arminjamak/vn3ds) v0.3.1.
+The original Nintendo 2DS is our minimum target. This session establishes
+**v0.3.2** only: low-memory PocketPy GC, reproducible builds and updater safety.
+See [FORK.md](FORK.md) for the roadmap through v0.4.0 and
+[build/test instructions](docs/BUILD_2DS.md) for fork downloads and installation.
+
+**Self-updating is disabled, including version-tagged builds.** Use this fork's
+builds. The upstream installers and download links in the retained documentation
+below install upstream VN3DS and can replace the patched executable. When using
+an upstream converter to transfer games, use `--no-engine`.
+
+Original developer attribution, MIT licensing and third-party notices are retained.
+The following documentation describes the inherited upstream features.
+
+---
+
 # vn3ds: Ren'Py visual novels on the Nintendo 3DS, in stereoscopic 3D
 
 Ren'Py itself can't run on a 3DS: it needs a Python interpreter, pygame_sdl2
