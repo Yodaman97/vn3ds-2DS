@@ -94,7 +94,7 @@ stereo/video encoding, archives, CG patches, minigames and Python screens.
 Browser/relay tests remain on hold as documented in upstream's main test runner:
 the player no longer initiates the relay connection. Mac/Windows bundled installer
 tests and CIA tests are outside this foundation. Desktop timings are not evidence
-of original-2DS performance. Refer to the session report for actual outcomes,
+of original-2DS performance. Refer to [the foundation report](V0_3_2_FOUNDATION_REPORT.md) for actual outcomes,
 including failures and any omitted checks.
 
 ## Compare the known hardware reference

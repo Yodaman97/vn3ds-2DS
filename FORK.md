@@ -60,6 +60,10 @@ the executable if explicitly used to install or send an engine: use this fork's
 engine or `--no-engine` for game transfers. Keep the working reference and save
 backups for hardware comparisons.
 
+The v0.3.2 foundation implementation and automated validation are documented in
+[the foundation report](docs/V0_3_2_FOUNDATION_REPORT.md). Physical-device acceptance
+of the new source build remains outstanding.
+
 ## Development roadmap
 
 | Version | Scope |
