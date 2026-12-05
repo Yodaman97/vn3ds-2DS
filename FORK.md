@@ -1,25 +1,78 @@
 # VN3DS-2DS
 
-A community fork of [VN3DS](https://github.com/arminjamak/vn3ds), focused on stability, fidelity and native dual-screen integration on Nintendo 3DS-family systems, with the original 2DS as the minimum hardware target.
+A community fork of [VN3DS](https://github.com/arminjamak/vn3ds), focused on
+stability, game compatibility, visual fidelity and native dual-screen integration.
+The **original Nintendo 2DS is the minimum hardware target**.
 
-## Baseline
+## Baseline and constraints
 
-Upstream v0.3.1, commit `a0ca59cb69634465b16b4eef31b8d89fb356a893`. Preserve upstream MIT license, third-party notices, attribution and history.
+Upstream v0.3.1, commit `a0ca59cb69634465b16b4eef31b8d89fb356a893`.
+Original authors retain their attribution; the MIT license, third-party notices
+and upstream history remain intact. Development happens in
+[Yodaman97/vn3ds-2DS](https://github.com/Yodaman97/vn3ds-2DS), not upstream.
 
-PocketPy's default `PK_GC_MIN_THRESHOLD` is reduced from 20000 to 2000. Adaptive minimum/maximum become 1000/16000 instead of 10000/160000. This currently applies to all models and matches the initial binary patch. No intentional change to game or save formats.
+- Prioritize stability over features and preserve offline play.
+- Preserve existing converted games and saves, including their SD paths.
+- Preserve original visual novel interfaces and behavior wherever possible.
+- Implement one milestone at a time. This session is **v0.3.2 only**.
+- **Do not advance beyond v0.4.0 without explicit user authorization.**
+- Never claim physical hardware testing without user confirmation.
 
-An original 2DS user reported stable play with the patched v0.3.1 executable after frequent crashes on the stock version. The underlying cause of allocation failure remains unconfirmed. A fresh source-built 3DS executable needs hardware testing. Known-good experimental binary SHA-256: `ba27a737f0d6b7c2cc724d5ac229d9d647c1a2afba377b13afb0f4c99a358aff`.
+## Low-memory foundation
 
-## Build and release safety
+PocketPy's default `PK_GC_MIN_THRESHOLD` is 2000 instead of 20000; its adaptive
+limits are 1000 and 16000 instead of 10000 and 160000. This applies to every model.
+It changes collection frequency, not a byte-based heap limit or game/save format.
+The original allocation failure's root cause remains unconfirmed.
 
-Build with `make -C engine VERSION=dev` using devkitARM and upstream dependencies. Development builds are preferred until updater isolation is verified. Do not publish tagged builds until the fork's update endpoint is isolated or upstream automatic updates are disabled. Keep the working binary and save backups for regression testing.
+The user reported significantly improved stability on an original 2DS using the
+experimental binary-patched v0.3.1 player. That report applies only to that binary,
+not to fresh source builds. Reference SHA-256:
+`ba27a737f0d6b7c2cc724d5ac229d9d647c1a2afba377b13afb0f4c99a358aff`.
 
-## Proposed roadmap
+The reference and official upstream binary differ only at three 32-bit words:
 
-1. Reproduce the low-memory binary from source and test original and New hardware; improve allocation diagnostics.
-2. Implement bounded B-button rollback with script and scene-state restoration.
-3. Preserve original menus, maps and other interfaces; route suitable controls to the touchscreen.
-4. Add convenient Universal-Updater installation and a catalog of games explicitly licensed for redistribution.
-5. Expand animation, video, screen-language and scripting compatibility.
+| File offset | Upstream | Patched | Role |
+|---|---:|---:|---|
+| `0x0b0e30` | 20000 | 2000 | Initial threshold and collection-history initialization |
+| `0x0fa380` | 10000 | 1000 | Adaptive lower limit |
+| `0x0fa384` | 160000 | 16000 | Adaptive upper limit |
 
-Preserve offline use, existing game/save compatibility and original hardware support wherever feasible. Submit general fixes upstream separately from experimental fork features.
+`tools/build/verify_low_memory_patch.py` verifies both hashes and proves that all
+other bytes match. The source macro supplies these same values in
+`ManagedHeap__ctor` and `ManagedHeap__collect_hint`. A source build also updates
+PocketPy's reported configuration macro; the old binary patch changed only the
+three operational constants. New compiler output and updater removal mean the
+v0.3.2 test build is intentionally not byte-identical to the v0.3.1 reference.
+
+## Build and update safety
+
+See [docs/BUILD_2DS.md](docs/BUILD_2DS.md). The toolchain image is pinned by immutable
+digest, with all portlibs included. CI compares two clean builds and uploads the
+3DSX, ELF, SMDH, checksums and build provenance. Builds are test artifacts;
+this workflow does not publish releases or build future CIA/CLI milestones.
+
+Self-updates are disabled for **all** v0.3.2 builds, including tagged versions.
+The updater cannot read `update.cfg`, start a thread, contact upstream or replace
+the executable. Old configuration files cannot re-enable it. An independent
+updater is deferred to v0.3.3. Upstream installers/converters may still replace
+the executable if explicitly used to install or send an engine: use this fork's
+engine or `--no-engine` for game transfers. Keep the working reference and save
+backups for hardware comparisons.
+
+## Development roadmap
+
+| Version | Scope |
+|---|---|
+| **v0.3.2** | Low-memory optimization and reproducible builds. Establish the source baseline, validate CI/tests, disable upstream self-updates and produce a 3DSX test build. |
+| v0.3.3 | Crash prevention and independent updater. |
+| v0.3.4 | B-button rollback and dialogue history improvements. |
+| v0.3.5 | Original game menus and screen-language support. |
+| v0.3.6 | Dynamic dual-screen integration. |
+| v0.3.7 | CIA packaging and Universal-Updater integration. |
+| v0.3.8 | Downloadable game catalog containing legally redistributable titles. |
+| v0.3.9 | Animation, video and scripting improvements. |
+| v0.4.0 | Consolidated stable release, regression testing, performance optimization and documentation. |
+
+The roadmap is a plan, not a claim that the milestones are implemented. Hardware
+regression testing is required before treating v0.3.2 as a stable release.

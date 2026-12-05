@@ -33,7 +33,8 @@ To update: download the new tarballs, check their SHA-256 against xiph's
 `SHA256SUMS.txt`, copy the same file list over (see `opus.mk` for the `.c`
 files; the headers are the ones they include), and update this table.
 
-pocketpy: the two amalgamated release files, unmodified, built with warnings
+pocketpy: the two amalgamated release files, with the VN3DS-2DS
+`PK_GC_MIN_THRESHOLD` change from 20000 to 2000 (see `../../FORK.md`), built with warnings
 off as one object (`libvnpy.a` on the 3DS, `build-host/tp/pocketpy.o` on the
 desktop); on the 3DS with `PK_ENABLE_OS=0` (no `os` module). It runs a game's
 own screens and Python (`source/pyscreen.c`).

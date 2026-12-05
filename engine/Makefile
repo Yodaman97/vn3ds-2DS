@@ -23,15 +23,16 @@ TARGET          := vn3ds
 BUILD           := build
 SOURCES         := source source/3ds
 INCLUDES        := source
-APP_TITLE       := vn3ds
-APP_DESCRIPTION := Ren'Py visual novels in stereoscopic 3D
-APP_AUTHOR      := vn3ds
+APP_TITLE       := VN3DS-2DS
+APP_DESCRIPTION := Low-memory community fork for 2DS
+APP_AUTHOR      := arminjamak / VN3DS contributors
 ICON            := icon.png
 
 ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS   := -g -Wall -Wno-format-truncation -O2 -mword-relocations -ffunction-sections $(ARCH)
+CFLAGS   += -ffile-prefix-map=$(TOPDIR)=.
 CFLAGS   += $(INCLUDE) -D__3DS__ -std=gnu11 -DVN_HAVE_OPUS -DVN_HAVE_TREMOR
-# the release tag (CI: make VERSION=v0.3.0); "dev" builds never update themselves (update.h)
+# Build identifier only: all fork builds have self-updates disabled (update.h).
 VERSION  ?= dev
 CFLAGS   += -DVN3DS_VERSION=\"$(VERSION)\"
 CFLAGS   += -I$(TOPDIR)/third_party/opus/include -I$(TOPDIR)/third_party/opusfile/include
@@ -72,7 +73,7 @@ $(BUILD):
 
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf
+	@rm -fr $(BUILD) $(TARGET).3dsx $(TARGET).smdh $(TARGET).elf $(TARGET).map
 
 else
 
@@ -88,7 +89,7 @@ $(OUTPUT).elf : $(OFILES) libvnopus.a libvnpy.a
 TP_DIR    := $(TOPDIR)/third_party
 include $(TP_DIR)/opus.mk
 TP_OFILES := $(addprefix tp/,$(OPUS_SRC:.c=.o) $(OPUSFILE_SRC:.c=.o))
-TP_CFLAGS := -O2 -w -mword-relocations -ffunction-sections -fdata-sections $(ARCH) -std=gnu11
+TP_CFLAGS := -O2 -w -ffile-prefix-map=$(TOPDIR)=. -mword-relocations -ffunction-sections -fdata-sections $(ARCH) -std=gnu11
 
 tp/opus/%.o : $(TP_DIR)/opus/%.c
 	@mkdir -p $(dir $@)
