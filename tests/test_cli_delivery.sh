@@ -1,6 +1,6 @@
 #!/bin/sh
 # End-to-end test of vn3ds-port's default flow, all on this computer:
-#   1. a fake SD card (found automatically): best quality, vn3ds.3dsx + game
+#   1. a fake SD card (found automatically): balanced quality, vn3ds.3dsx + game
 #   2. Wi-Fi to the desktop engine's receiver (--3ds 127.0.0.1); a second
 #      send must transfer nothing
 #   3. the engine-first flow: a fake Homebrew Launcher netloader takes
@@ -31,11 +31,14 @@ same_game() { # built folder, delivered folder: the same files, byte for byte
 import filecmp, os, sys
 a, b = sys.argv[1:]
 def files(d):
+    # savemap is computer-only; files.crc is receiver metadata; prune.flag is transient.
     return {os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs
-            if f != "prune.flag"}
+            if f not in ("prune.flag", "savemap.json", "files.crc")}
 fa, fb = files(a), files(b)
 bad = sorted(fa ^ fb) + [f for f in sorted(fa & fb)
                          if not filecmp.cmp(os.path.join(a, f), os.path.join(b, f), shallow=False)]
+if os.path.exists(os.path.join(b, "savemap.json")):
+    bad.append("savemap.json must remain on the computer")
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
 PY
@@ -56,15 +59,15 @@ start_host() { # root
 wait_host() { wait "$HOST_PID" 2>/dev/null || true; }
 
 echo "Reference builds"
-"$PORT_CMD" examples/demo --no-detect --quality sd -o "$OUT/ref-sd" > "$OUT/ref-sd.log" 2>&1
-"$PORT_CMD" examples/syntax_test --no-detect --quality wifi -o "$OUT/ref-wifi" > "$OUT/ref-wifi.log" 2>&1
+"$PORT_CMD" examples/demo --no-detect --quality balanced -o "$OUT/ref-sd" > "$OUT/ref-sd.log" 2>&1
+"$PORT_CMD" examples/syntax_test --no-detect --quality balanced -o "$OUT/ref-wifi" > "$OUT/ref-wifi.log" 2>&1
 ok "built"
 
 echo "1. Fake SD card"
 mkdir -p "$OUT/sd/Nintendo 3DS" "$OUT/sd/3ds"
 VN3DS_VOLUMES="$OUT/sd" "$PORT_CMD" examples/demo -o "$OUT/b-sd" > "$OUT/sd1.log" 2>&1
 grep -q "Copying to the SD card" "$OUT/sd1.log" && ok "found the card" || bad "found the card"
-grep -q "best quality" "$OUT/sd1.log" && ok "best quality" || bad "best quality"
+grep -q "full quality, compact" "$OUT/sd1.log" && ok "balanced quality" || bad "balanced quality"
 same_game "$OUT/ref-sd/snapshot" "$OUT/sd/3ds/vn3ds/games/snapshot" "game on the card, byte-identical"
 cmp -s "$ENGINE" "$OUT/sd/3ds/vn3ds.3dsx" && ok "vn3ds.3dsx on the card" || bad "vn3ds.3dsx on the card"
 VN3DS_VOLUMES="$OUT/sd" "$PORT_CMD" examples/demo -o "$OUT/b-sd" > "$OUT/sd2.log" 2>&1
@@ -75,7 +78,7 @@ echo "2. Wi-Fi to the desktop engine"
 start_host "$OUT/wifi/3ds/vn3ds"
 "$PORT_CMD" examples/syntax_test --3ds 127.0.0.1 -o "$OUT/b-wifi" > "$OUT/wifi1.log" 2>&1
 wait_host
-grep -q "compact, for Wi-Fi" "$OUT/wifi1.log" && ok "compact quality" || bad "compact quality"
+grep -q "full quality, compact" "$OUT/wifi1.log" && ok "balanced quality" || bad "balanced quality"
 same_game "$OUT/ref-wifi/syntax-test" "$OUT/wifi/3ds/vn3ds/games/syntax-test" "game received, byte-identical"
 cmp -s "$ENGINE" "$OUT/wifi/3ds/vn3ds.3dsx" && ok "vn3ds.3dsx received" || bad "vn3ds.3dsx received"
 start_host "$OUT/wifi/3ds/vn3ds"

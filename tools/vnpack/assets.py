@@ -766,11 +766,17 @@ def jfif_yuv420(rgb):
 def ffmpeg_jpeg(rgb, qscale):
     """A baseline 4:2:0 JPEG of an HxWx3 uint8 array from ffmpeg's MJPEG
     encoder: trellis quantisation and optimal Huffman tables, about a quarter
-    smaller than libjpeg at the same quality. None when ffmpeg is missing."""
+    smaller than libjpeg at the same quality. None when ffmpeg is missing
+    or the image needs the Pillow fallback."""
+    h, w = rgb.shape[:2]
+    # FFmpeg 6.x can emit a valid but wrong-color JPEG for a one-pixel axis.
+    # Keep the original dimensions and let encode_jpeg_ctex use Pillow, which
+    # also handles these tiny assets without chroma-plane rounding issues.
+    if w == 1 or h == 1:
+        return None
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return None
-    h, w = rgb.shape[:2]
     r = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "yuvj420p",
                         "-s", f"{w}x{h}", "-i", "-", "-c:v", "mjpeg", "-q:v", f"{float(qscale):g}",
                         "-trellis", "1", "-huffman", "optimal", "-pix_fmt", "yuvj420p",
