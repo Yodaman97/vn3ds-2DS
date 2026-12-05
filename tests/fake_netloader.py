@@ -35,10 +35,16 @@ class FakeNetloader:
         self.tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.tcp.bind((host, port))
         self.tcp.listen(2)
+        # Closing a socket in another thread does not reliably wake accept()
+        # or recvfrom() on Linux. Timeouts let workers observe shutdown.
+        self.udp.settimeout(0.1)
+        self.tcp.settimeout(0.1)
         self.pings = 0
         self._stop = False
-        for fn in (self._serve_udp, self._serve_tcp):
-            threading.Thread(target=fn, daemon=True).start()
+        self._threads = [threading.Thread(target=fn, daemon=True)
+                         for fn in (self._serve_udp, self._serve_tcp)]
+        for thread in self._threads:
+            thread.start()
 
     def close(self):
         self._stop = True
@@ -48,20 +54,32 @@ class FakeNetloader:
             except OSError:
                 pass
 
+        for thread in self._threads:
+            thread.join(timeout=11)  # accepted sockets have a 10-second timeout
+            if thread.is_alive():
+                raise RuntimeError("fake netloader worker did not stop")
+
     def _serve_udp(self):
         while not self._stop:
             try:
                 data, addr = self.udp.recvfrom(64)
+            except socket.timeout:
+                continue
             except OSError:
                 return
             if data.startswith(b"3dsboot"):
                 self.pings += 1
-                self.udp.sendto(b"boot3ds", addr)
+                try:
+                    self.udp.sendto(b"boot3ds", addr)
+                except OSError:
+                    return
 
     def _serve_tcp(self):
         while not self._stop:
             try:
                 c, _ = self.tcp.accept()
+            except socket.timeout:
+                continue
             except OSError:
                 return
             try:

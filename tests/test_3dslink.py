@@ -81,6 +81,13 @@ fake.event.wait(5)
 check(len(fake.received) == 1 and fake.received[0]["data"] == blob, "install_via_3dslink sends it")
 fake.close()
 
+# Rebinding the fixed discovery port must work even when the native SDK tool
+# is absent. This caught listeners left blocked in another thread on Linux.
+for _ in range(3):
+    fake = FakeNetloader(port=send.NETLOADER_PORT)
+    check(detect.ping_netloader("127.0.0.1"), "closed netloader port can be reused")
+    fake.close()
+
 # 5. the same bytes as devkitPro's 3dslink
 tool = send.find_3dslink()
 if tool:

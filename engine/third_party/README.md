@@ -13,8 +13,9 @@ are left out.
 | `opusfile/` | 0.12    | https://downloads.xiph.org/releases/opus/opusfile-0.12.tar.gz  | `118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b` | BSD-3-Clause, `opusfile/COPYING` |
 
 The checksums match xiph's `SHA256SUMS.txt` next to the tarballs and the
-release notes on GitHub (xiph/opus v1.5.2, xiph/opusfile v0.12). The files
-are unmodified copies from those tarballs.
+release notes on GitHub (xiph/opus v1.5.2, xiph/opusfile v0.12). The Opus and opusfile sources are unmodified copies from those tarballs.
+The PocketPy hashes identify the original release; the fork modifies its header
+as documented below.
 
 ## Build configuration
 

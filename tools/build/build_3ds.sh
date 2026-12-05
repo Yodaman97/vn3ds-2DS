@@ -8,7 +8,8 @@ case "$VERSION" in
     *) echo "This foundation builds only dev, v0.3.2-test or v0.3.2" >&2; exit 1 ;;
 esac
 : "${DEVKITPRO:?Set DEVKITPRO to the pinned devkitPro directory}"
-export DEVKITARM="${DEVKITARM:-$DEVKITPRO/devkitARM}"
+export DEVKITPRO="$(cd "$DEVKITPRO" && pwd -P)"
+export DEVKITARM="$(cd "${DEVKITARM:-$DEVKITPRO/devkitARM}" && pwd -P)"
 export PATH="$DEVKITARM/bin:$DEVKITPRO/tools/bin:$PATH"
 export LC_ALL=C TZ=UTC
 export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"

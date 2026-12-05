@@ -45,7 +45,7 @@ Set `DEVKITPRO` to that directory and run the same script. Linux host compatibil
 is required for these tools; the Docker method is the canonical environment.
 
 `VERSION` defaults to `v0.3.2-test`; the script accepts only that, `dev` or `v0.3.2`.
-The script cleans before compiling, normalizes source paths in debug info, sets
+The script cleans before compiling, normalizes source and SDK paths in debug info, sets
 `SOURCE_DATE_EPOCH` from the source commit, and compares two clean 3DSX, ELF and
 SMDH builds. `VERIFY_REPRODUCIBLE=0` skips the second build for local iteration.
 `JOBS` defaults to 2. The architecture remains ARMv6K/MPCore for original hardware.

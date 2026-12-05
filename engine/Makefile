@@ -30,7 +30,7 @@ ICON            := icon.png
 
 ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS   := -g -Wall -Wno-format-truncation -O2 -mword-relocations -ffunction-sections $(ARCH)
-CFLAGS   += -ffile-prefix-map=$(TOPDIR)=.
+CFLAGS   += -ffile-prefix-map=$(TOPDIR)=. -ffile-prefix-map=$(DEVKITPRO)=/opt/devkitpro
 CFLAGS   += $(INCLUDE) -D__3DS__ -std=gnu11 -DVN_HAVE_OPUS -DVN_HAVE_TREMOR
 # Build identifier only: all fork builds have self-updates disabled (update.h).
 VERSION  ?= dev
@@ -89,7 +89,7 @@ $(OUTPUT).elf : $(OFILES) libvnopus.a libvnpy.a
 TP_DIR    := $(TOPDIR)/third_party
 include $(TP_DIR)/opus.mk
 TP_OFILES := $(addprefix tp/,$(OPUS_SRC:.c=.o) $(OPUSFILE_SRC:.c=.o))
-TP_CFLAGS := -O2 -w -ffile-prefix-map=$(TOPDIR)=. -mword-relocations -ffunction-sections -fdata-sections $(ARCH) -std=gnu11
+TP_CFLAGS := -O2 -w -ffile-prefix-map=$(TOPDIR)=. -ffile-prefix-map=$(DEVKITPRO)=/opt/devkitpro -mword-relocations -ffunction-sections -fdata-sections $(ARCH) -std=gnu11
 
 tp/opus/%.o : $(TP_DIR)/opus/%.c
 	@mkdir -p $(dir $@)
