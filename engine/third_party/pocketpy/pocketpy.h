@@ -47,7 +47,7 @@
 
 // GC min threshold
 #ifndef PK_GC_MIN_THRESHOLD         // can be overridden by cmake
-    #define PK_GC_MIN_THRESHOLD     20000
+    #define PK_GC_MIN_THRESHOLD     2000
 #endif
 
 // This is the maximum size of the value stack in py_TValue units
