@@ -3,6 +3,7 @@
 /* Charged allocations include 32 bytes each for allocator metadata/alignment.
  * No image, texture, decoded audio or Python object is copied. */
 #define ROLLBACK_BUDGET (256u * 1024)
+#define ROLLBACK_HISTORY_BUDGET (ROLLBACK_BUDGET - 2048u)
 #define ROLLBACK_STEP_MAX (64u * 1024)
 #define ROLLBACK_STEPS 32
 void rollback_clear(void);

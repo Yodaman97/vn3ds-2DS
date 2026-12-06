@@ -1,3 +1,5 @@
+For v0.3.4 bounded B-button rollback and compatibility limits, see [the rollback report](docs/V0_3_4_REPORT.md).
+
 For the v0.3.3 development pass, see [the stability report](docs/V0_3_3_REPORT.md)
 and [independent updater instructions](docs/UPDATER.md). Hardware acceptance is
 scheduled for v0.3.6; no unverified stable update is published.

@@ -106,7 +106,7 @@ void rollback_capture(void)
     for(u32 i=0;i<v->g->nvars && bytes<=ROLLBACK_STEP_MAX;i++) bytes+=value_charge(&v->vars[i]);
     for(int i=0;i<v->sp && bytes<=ROLLBACK_STEP_MAX;i++) bytes+=value_charge(&v->stack[i]);
     if(bytes>ROLLBACK_STEP_MAX) {rollback_clear();reason="This game state exceeds the rollback budget";return;}
-    while(first && (used+bytes>ROLLBACK_BUDGET || count>=ROLLBACK_STEPS)) discard_first();
+    while(first && (used+bytes>ROLLBACK_HISTORY_BUDGET || count>=ROLLBACK_STEPS)) discard_first();
     Snapshot *s=calloc(1,base);
     if(!s) goto oom;
     s->vm=*v;

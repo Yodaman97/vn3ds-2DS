@@ -55,6 +55,7 @@ jobs:
           python tests/test_gfx_init.py
           python tests/test_audio_init.py
           python tests/test_rollback.py
+          VN_ROLLBACK_SANITIZE=1 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python tests/test_rollback.py
       - name: Existing engine and converter tests
         run: |
           set -o pipefail

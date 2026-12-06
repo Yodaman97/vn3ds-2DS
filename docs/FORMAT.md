@@ -376,7 +376,9 @@ Builtins (`CALLF`): 0 randint(a,b), 1 random(), 2 len(x), 3 str(x), 4 int(x),
 5 float(x), 6 abs(x), 7 min(a,b...), 8 max(a,b...), 9 round(x), 10 bool(x),
 11 s[i], 12 s[a:b], 13-17 upper/lower/title/strip/capitalize,
 18 has(c, k), 19 add(c, k), 20 discard(c, k), 21 get(c, k, default), 22 set(c, k, v),
-23 len(c) on a story set or dict `c`, 24 getattr(store, name), 25 setattr(store, name, v).
+23 len(c) on a story set or dict `c`, 24 getattr(store, name), 25 setattr(store, name, v),
+26 rollback barrier (block/fix), 27 suspend rollback(bool),
+28 enable rollback(bool). These three control calls return None.
 
 A story set or dict (`default seen = set()`, `default last = {}`) is an
 ordinary string variable: one entry per key, `key 0x1F value 0x1E`, the
@@ -545,3 +547,13 @@ story timeline's points (`engine/source/story.c`): saves in slots 100-139
 with 160x96 snapshots (`slot1NN.thm`), listed in `story.idx` ("STI1", u32
 count, then per point u16 slot, u16 0, u32 script address, u32 story step,
 u32 time, char preview[96]), in story order.
+
+## Rollback policy (v0.3.4)
+
+The converter writes `rollback.policy` beside `game.bin`, after packing. Its exact
+ASCII content is `VN3DS-ROLLBACK-1 XXXXXXXX N\n`: eight hexadecimal CRC digits
+matching the loaded game, and N equal to 0 or 1 for the initial rollback setting.
+Missing, malformed, mismatched or disabled policy leaves gameplay available but
+refuses rollback. This prevents older bytecode, which discarded restriction
+calls, from silently enabling rollback. The sidecar does not change the binary
+format or save format 2. In-memory snapshots never appear in save files.
