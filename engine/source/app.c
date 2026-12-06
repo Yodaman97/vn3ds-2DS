@@ -1230,7 +1230,8 @@ bool app_rollback(void)
     if(!rollback_restore()) return false;
     mstop.on=false;predict_due=true;E.say_serial++;
     prepare_text();E.text_shown=(float)E.text_cps_len;E.text_done=true;
-    if(E.vm.state==VM_SAY) talk_begin();return true;
+    if(E.vm.state==VM_SAY) talk_begin();
+    return true;
 }
 
 static void run_vm(void)
