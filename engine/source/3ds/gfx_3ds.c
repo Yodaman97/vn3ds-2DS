@@ -17,6 +17,7 @@
 #define DRAW_DEPTH 0.5f
 
 struct GfxTex {
+    struct GfxTex *pending_next;
     C3D_Tex tex;
     Tex3DS_SubTexture sub;
     u16 iw, ih;   /* the image's size (sub is the gfx_tex_window part) */
@@ -24,13 +25,22 @@ struct GfxTex {
 
 static C3D_RenderTarget *top_t[2], *bottom_t, *cap_t[2], *snap_t;
 static C3D_Tex snap_tex;   /* in linear memory, so the CPU can read it back */
-static bool snap_ok;
+static bool snap_ok, c3d_ok, c2d_ok;
 static C3D_Tex cap_tex[2];
 static bool cap_ok[2];
 static Tex3DS_SubTexture cap_sub;
 static C2D_TextBuf textbuf, measurebuf;
-static GfxTex **pending;
-static int npending, cap_pending;
+static GfxTex *pending;
+
+static void drain_pending(void)
+{
+    while (pending) {
+        GfxTex *t = pending;
+        pending = t->pending_next;
+        C3D_TexDelete(&t->tex);
+        free(t);
+    }
+}
 
 static inline u32 col(u32 rgba)
 {
@@ -41,25 +51,30 @@ bool gfx_init(void)
 {
     gfxInitDefault();
     gfxSet3D(true);
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS * 2);
+    c3d_ok = C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    if (!c3d_ok) goto fail;
+    c2d_ok = C2D_Init(C2D_DEFAULT_MAX_OBJECTS * 2);
+    if (!c2d_ok) goto fail;
     C2D_Prepare();
-    fontEnsureMapped();
+    if (R_FAILED(fontEnsureMapped())) goto fail;
     top_t[0] = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     top_t[1] = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bottom_t = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+    if (!top_t[0] || !top_t[1] || !bottom_t) goto fail;
     for (int i = 0; i < 2; i++) {
         cap_ok[i] = C3D_TexInitVRAM(&cap_tex[i], 512, 256, GPU_RGBA8);
         if (cap_ok[i]) {
             C3D_TexSetFilter(&cap_tex[i], GPU_LINEAR, GPU_LINEAR);
             cap_t[i] = C3D_RenderTargetCreateFromTex(&cap_tex[i], GPU_TEXFACE_2D, 0, GPU_RB_DEPTH16);
             cap_ok[i] = cap_t[i] != NULL;
+            if (!cap_ok[i]) C3D_TexDelete(&cap_tex[i]);
         }
     }
     snap_ok = C3D_TexInit(&snap_tex, 512, 256, GPU_RGBA8);
     if (snap_ok) {
         snap_t = C3D_RenderTargetCreateFromTex(&snap_tex, GPU_TEXFACE_2D, 0, GPU_RB_DEPTH16);
         snap_ok = snap_t != NULL;
+        if (!snap_ok) C3D_TexDelete(&snap_tex);
     }
     cap_sub.width = TOP_W;
     cap_sub.height = TOP_H;
@@ -72,20 +87,19 @@ bool gfx_init(void)
     cap_sub.bottom = 1.0f - TOP_H / 256.0f;
     textbuf = C2D_TextBufNew(8192);
     measurebuf = C2D_TextBufNew(1024);
+    if (!textbuf || !measurebuf) goto fail;
     return true;
+fail:
+    gfx_exit();
+    return false;
 }
 
 void gfx_exit(void)
 {
-    for (int i = 0; i < npending; i++) {
-        C3D_TexDelete(&pending[i]->tex);
-        free(pending[i]);
-    }
-    free(pending);
-    pending = NULL;
-    npending = cap_pending = 0;
-    C2D_TextBufDelete(textbuf);
-    C2D_TextBufDelete(measurebuf);
+    drain_pending();
+    if (textbuf) C2D_TextBufDelete(textbuf);
+    if (measurebuf) C2D_TextBufDelete(measurebuf);
+    textbuf = measurebuf = NULL;
     if (snap_t)
         C3D_RenderTargetDelete(snap_t);
     if (snap_ok)
@@ -96,8 +110,9 @@ void gfx_exit(void)
         if (cap_ok[i])
             C3D_TexDelete(&cap_tex[i]);
     }
-    C2D_Fini();
-    C3D_Fini();
+    if (c2d_ok) C2D_Fini();
+    if (c3d_ok) C3D_Fini();
+    c2d_ok = c3d_ok = false;
     gfxExit();
 }
 
@@ -116,6 +131,9 @@ GfxTex *gfx_tex_load(const char *path, u32 *bytes)
     int fmt = rd_u16(hdr + 6), tw = rd_u16(hdr + 8), th = rd_u16(hdr + 10);
     int iw = rd_u16(hdr + 12), ih = rd_u16(hdr + 14);
     u32 flags = rd_u32(hdr + 24), raw = rd_u32(hdr + 28), stored = rd_u32(hdr + 32);
+    if (fmt > 2 || tw < 8 || th < 8 || tw > 1024 || th > 1024 ||
+        (tw & (tw - 1)) || (th & (th - 1)) || iw < 1 || ih < 1 || iw > tw || ih > th ||
+        stored > 8u * 1024 * 1024) { vf_close(f); return NULL; }
     GPU_TEXCOLOR gfmt = fmt == 0 ? GPU_RGBA8 : fmt == 1 ? GPU_RGB8 : GPU_RGB565;
 
     GfxTex *t = calloc(1, sizeof(GfxTex));
@@ -219,15 +237,8 @@ void gfx_tex_free(GfxTex *t)
     if (!t)
         return;
     /* The GPU may still be reading it; free after the next frame sync. */
-    if (npending == cap_pending) {
-        int cap = cap_pending ? cap_pending * 2 : 64;
-        GfxTex **grown = realloc(pending, sizeof(*pending) * (size_t)cap);
-        if (!grown)
-            return; /* leak rather than free a texture the GPU may be using */
-        pending = grown;
-        cap_pending = cap;
-    }
-    pending[npending++] = t;
+    t->pending_next = pending;
+    pending = t;
 }
 
 /* ---- frame / targets --------------------------------------------------- */
@@ -235,11 +246,7 @@ void gfx_tex_free(GfxTex *t)
 void gfx_frame_begin(void)
 {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-    for (int i = 0; i < npending; i++) {
-        C3D_TexDelete(&pending[i]->tex);
-        free(pending[i]);
-    }
-    npending = 0;
+    drain_pending();
     C2D_TextBufClear(textbuf);
 }
 

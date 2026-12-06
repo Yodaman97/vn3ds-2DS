@@ -16,6 +16,7 @@ typedef enum {
     SCR_GAMELIST, SCR_TITLE, SCR_GAME, SCR_ERROR, SCR_RECEIVE,
     SCR_MINIGAME, /* a minigame is running (minigame.c) */
     SCR_MGMENU,   /* the title screen's Minigames list */
+    SCR_UPDATE,
 } Screen;
 typedef enum { OV_NONE, OV_LOG, OV_SAVE, OV_LOAD, OV_PREFS } Overlay;
 enum { WIN_AUTO = 0, WIN_SHOW = 1, WIN_HIDE = 2 };

@@ -43,3 +43,5 @@ engine/cia/tools/
 engine/vn3ds.cia
 apps/mac/.build/
 apps/mac/dist/
+
+engine/build-asan/

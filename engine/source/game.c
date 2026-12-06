@@ -13,9 +13,9 @@ static u8 *read_file(const char *path, u32 *size)
     FILE *f = fopen(path, "rb");
     if (!f)
         return NULL;
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END)) { fclose(f); return NULL; }
     long n = ftell(f);
-    fseek(f, 0, SEEK_SET);
+    if (n <= 0 || (u64)n > UINT32_MAX || fseek(f, 0, SEEK_SET)) { fclose(f); return NULL; }
     u8 *buf = n > 0 ? malloc((size_t)n) : NULL;
     if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
         free(buf);
@@ -29,14 +29,16 @@ static u8 *read_file(const char *path, u32 *size)
 
 static bool find_section(const u8 *data, u32 size, const char *tag, Section *out)
 {
+    if (size < 12) return false;
     u32 n = rd_u32(data + 8);
+    if (n > (size - 12) / 12) return false;
     for (u32 i = 0; i < n; i++) {
         const u8 *e = data + 12 + i * 12;
         if (12 + (i + 1) * 12 > size)
             return false;
         if (memcmp(e, tag, 4) == 0) {
             u32 off = rd_u32(e + 4), len = rd_u32(e + 8);
-            if (off + len > size)
+            if (off > size || len > size - off)
                 return false;
             out->p = data + off;
             out->size = len;
@@ -61,9 +63,10 @@ const char *game_str(const Game *g, u32 idx)
     return g->strings[idx];
 }
 
-static void split_words(ImageDef *im)
+static bool split_words(ImageDef *im)
 {
     im->words = strdup(im->name ? im->name : "");
+    if (!im->words) return false;
     im->nattrs = 0;
     im->tag = "";
     char *p = im->words;
@@ -81,6 +84,12 @@ static void split_words(ImageDef *im)
         while (*p && *p != ' ')
             p++;
     }
+    return true;
+}
+
+static bool table(const Section *s, u32 stride)
+{
+    return s->size >= 4 && rd_u32(s->p) <= (s->size - 4) / stride;
 }
 
 bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errlen)
@@ -110,11 +119,17 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
     Section s;
     if (!find_section(d, g->size, "STR ", &s))
         goto corrupt;
+    if (!table(&s, 4)) goto corrupt;
     g->nstrings = rd_u32(s.p);
     g->strings = calloc(g->nstrings + 1, sizeof(char *));
+    if (!g->strings) goto oom;
     const char *blob = (const char *)s.p + 4 + 4 * g->nstrings;
-    for (u32 i = 0; i < g->nstrings; i++)
-        g->strings[i] = blob + rd_u32(s.p + 4 + 4 * i);
+    size_t blob_size = s.size - 4 - 4 * g->nstrings;
+    for (u32 i = 0; i < g->nstrings; i++) {
+        u32 off = rd_u32(s.p + 4 + 4 * i);
+        if (off >= blob_size || !memchr(blob + off, 0, blob_size - off)) goto corrupt;
+        g->strings[i] = blob + off;
+    }
 
     if (!find_section(d, g->size, "META", &s) || s.size < 60)
         goto corrupt;
@@ -141,22 +156,29 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
 
     if (!find_section(d, g->size, "VARS", &s))
         goto corrupt;
+    if (!table(&s, 4)) goto corrupt;
     u32 nv = rd_u32(s.p);
+    if (nv != g->nvars) goto corrupt;
     g->var_names = calloc(nv + 1, sizeof(char *));
+    if (!g->var_names) goto oom;
     for (u32 i = 0; i < nv; i++)
         g->var_names[i] = game_str(g, rd_u32(s.p + 4 + 4 * i));
 
     if (!find_section(d, g->size, "RES ", &s))
         goto corrupt;
+    if (!table(&s, 4)) goto corrupt;
     g->nres = rd_u32(s.p);
     g->res = calloc(g->nres + 1, sizeof(char *));
+    if (!g->res) goto oom;
     for (u32 i = 0; i < g->nres; i++)
         g->res[i] = game_str(g, rd_u32(s.p + 4 + 4 * i));
 
     if (!find_section(d, g->size, "IMGS", &s))
         goto corrupt;
+    if (!table(&s, 28)) goto corrupt;
     g->nimages = rd_u32(s.p);
     g->images = calloc(g->nimages + 1, sizeof(ImageDef));
+    if (!g->images) goto oom;
     for (u32 i = 0; i < g->nimages; i++) {
         const u8 *e = s.p + 4 + 28 * i;
         ImageDef *im = &g->images[i];
@@ -168,18 +190,23 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
         im->flags = rd_u32(e + 20);
         im->depth = rd_f32(e + 24);
         im->patch_res = -1;
-        split_words(im);
+        if (!split_words(im)) goto oom;
     }
 
     if (find_section(d, g->size, "LAYR", &s)) {
+        if (s.size < 4) goto corrupt;
         u32 n = rd_u32(s.p);
         const u8 *e = s.p + 4;
-        for (u32 i = 0; i < n && e + 8 <= s.p + s.size; i++) {
+        for (u32 i = 0; i < n; i++) {
+            if ((size_t)(s.p + s.size - e) < 8) goto corrupt;
             u32 img = rd_u32(e), nl = rd_u32(e + 4);
             e += 8;
+            if (nl > (size_t)(s.p + s.size - e) / 40) goto corrupt;
             if (img < g->nimages && nl > 0 && nl < 64 && e + 40 * nl <= s.p + s.size) {
                 ImageDef *im = &g->images[img];
+                if (im->layers) goto corrupt;
                 im->layers = calloc(nl, sizeof(ImageLayer));
+                if (!im->layers) goto oom;
                 im->nlayers = (int)nl;
                 for (u32 k = 0; k < nl; k++) {
                     const u8 *l = e + 40 * k;
@@ -211,8 +238,10 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
 
     if (!find_section(d, g->size, "CHRS", &s))
         goto corrupt;
+    if (!table(&s, 28)) goto corrupt;
     g->nchars = rd_u32(s.p);
     g->chars = calloc(g->nchars + 1, sizeof(CharDef));
+    if (!g->chars) goto oom;
     for (u32 i = 0; i < g->nchars; i++) {
         const u8 *e = s.p + 4 + 28 * i;
         CharDef *c = &g->chars[i];
@@ -227,8 +256,10 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
 
     if (!find_section(d, g->size, "TRAN", &s))
         goto corrupt;
+    if (!table(&s, 20)) goto corrupt;
     g->ntrans = rd_u32(s.p);
     g->trans = calloc(g->ntrans + 1, sizeof(TransDef));
+    if (!g->trans) goto oom;
     for (u32 i = 0; i < g->ntrans; i++) {
         const u8 *e = s.p + 4 + 20 * i;
         TransDef *t = &g->trans[i];
@@ -243,16 +274,24 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
 
     if (!find_section(d, g->size, "ATL ", &s))
         goto corrupt;
+    if (!table(&s, 4)) goto corrupt;
     g->natl = rd_u32(s.p);
     g->atl = calloc(g->natl + 1, sizeof(AtlProg));
+    if (!g->atl) goto oom;
     const u8 *atl_data = s.p + 4 + 4 * g->natl;
     for (u32 i = 0; i < g->natl; i++) {
-        const u8 *p = atl_data + rd_u32(s.p + 4 + 4 * i);
+        u32 off = rd_u32(s.p + 4 + 4 * i);
+        size_t available = s.size - 4 - 4 * g->natl;
+        if (off > available || available - off < 2) goto corrupt;
+        const u8 *p = atl_data + off;
         AtlProg *prog = &g->atl[i];
         prog->nsteps = rd_u16(p);
         p += 2;
         prog->steps = calloc(prog->nsteps + 1, sizeof(AtlStep));
+        if (!prog->steps) goto oom;
         for (u16 k = 0; k < prog->nsteps; k++) {
+            if ((size_t)(s.p + s.size - p) < 12) goto corrupt;
+            if (p[2] > ((size_t)(s.p + s.size - p) - 12) / 8) goto corrupt;
             AtlStep *st = &prog->steps[k];
             st->kind = p[0];
             st->warper = p[1];
@@ -269,8 +308,11 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
         goto corrupt;
     g->code = s.p;
     g->code_size = s.size;
-    if (find_section(d, g->size, "LABL", &s))
+    if (g->init_addr >= g->code_size) goto corrupt;
+    if (find_section(d, g->size, "LABL", &s)) {
+        if (!table(&s, 8)) goto corrupt;
         g->labels = s.p;
+    }
     if (find_section(d, g->size, "CAM ", &s) && s.size >= 12) {
         g->cam_drift = rd_f32(s.p);
         g->cam_period = rd_f32(s.p + 4);
@@ -282,7 +324,7 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
             if (game_str(g, rd_u32(s.p + 4 + 4 * i)))
                 g->minigames[g->nminigames++] = game_str(g, rd_u32(s.p + 4 + 4 * i));
     }
-    if (find_section(d, g->size, "AUDN", &s) && s.size >= 4 && 4 + 8 * rd_u32(s.p) <= s.size)
+    if (find_section(d, g->size, "AUDN", &s) && s.size >= 4 && 4 + 8 * (u64)rd_u32(s.p) <= s.size)
         g->audio_names = s.p;
     if (find_section(d, g->size, "MUSM", &s) && s.size >= 4 && 4 + 12 * (u64)rd_u32(s.p) <= s.size) {
         g->music_meta = s.p + 4;
@@ -300,6 +342,7 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
         g->speaking_attr = game_str(g, rd_u32(s.p));
     if (find_section(d, g->size, "VOX ", &s) && s.size >= 4) {
         u32 n = rd_u32(s.p);
+        if (n > (s.size - 4) / 4 || s.size - 4 - 4 * n < 12) goto corrupt;
         const u8 *e = s.p + 4;
         for (u32 i = 0; i < n && i < 32; i++)
             g->vox_res[g->nvox++] = rd_s32(e + 4 * i);
@@ -307,7 +350,9 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
         g->vox_volume = rd_f32(e);
         g->vox_duck = rd_f32(e + 4);
         u32 nc = rd_u32(e + 8);
+        if (nc > (s.size - 4 - 4 * n - 12) / 4) goto corrupt;
         g->vox_pitch = calloc(g->nchars + 1, sizeof(float));
+        if (!g->vox_pitch) goto oom;
         for (u32 i = 0; i < nc && i < g->nchars; i++)
             g->vox_pitch[i] = rd_f32(e + 12 + 4 * i);
     }
@@ -316,6 +361,10 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
         g->packed = vfs_mount(dir, s.p, s.size) && vfs_packs() > 0;
     return true;
 
+oom:
+    set_err(err, errlen, "Insufficient memory loading game; return to the library");
+    LOG("memory: game load allocation failed (%u script bytes)", (unsigned)g->size);
+    goto fail;
 corrupt:
     set_err(err, errlen, "%s is damaged (missing section)", path);
 fail:

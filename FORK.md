@@ -14,7 +14,7 @@ and upstream history remain intact. Development happens in
 - Prioritize stability over features and preserve offline play.
 - Preserve existing converted games and saves, including their SD paths.
 - Preserve original visual novel interfaces and behavior wherever possible.
-- Implement one milestone at a time. This session is **v0.3.2 only**.
+- Implement one milestone at a time. This development pass stops at **v0.3.4**, after separate v0.3.3 acceptance.
 - **Do not advance beyond v0.4.0 without explicit user authorization.**
 - Never claim physical hardware testing without user confirmation.
 
@@ -54,22 +54,23 @@ this workflow does not publish releases or build future CIA/CLI milestones.
 
 Self-updates are disabled for **all** v0.3.2 builds, including tagged versions.
 The updater cannot read `update.cfg`, start a thread, contact upstream or replace
-the executable. Old configuration files cannot re-enable it. An independent
-updater is deferred to v0.3.3. Upstream installers/converters may still replace
+the executable. Old configuration files cannot re-enable it. v0.3.3 implements a separate, opt-in fork updater; see
+[UPDATER.md](docs/UPDATER.md). Upstream installers/converters may still replace
 the executable if explicitly used to install or send an engine: use this fork's
 engine or `--no-engine` for game transfers. Keep the working reference and save
 backups for hardware comparisons.
 
 The v0.3.2 foundation implementation and automated validation are documented in
 [the foundation report](docs/V0_3_2_FOUNDATION_REPORT.md). Physical-device acceptance
-of the new source build remains outstanding.
+of the new source build remains outstanding and is scheduled for v0.3.6.
+The v0.3.2 source and artifacts are preserved as a separate checkpoint.
 
 ## Development roadmap
 
 | Version | Scope |
 |---|---|
 | **v0.3.2** | Low-memory optimization and reproducible builds. Establish the source baseline, validate CI/tests, disable upstream self-updates and produce a 3DSX test build. |
-| v0.3.3 | Crash prevention and independent updater. |
+| **v0.3.3** | Crash prevention and independent updater. Automated acceptance passed; separate development checkpoint preserved. See [report](docs/V0_3_3_REPORT.md). |
 | v0.3.4 | B-button rollback and dialogue history improvements. |
 | v0.3.5 | Original game menus and screen-language support. |
 | v0.3.6 | Dynamic dual-screen integration. |
@@ -79,4 +80,6 @@ of the new source build remains outstanding.
 | v0.4.0 | Consolidated stable release, regression testing, performance optimization and documentation. |
 
 The roadmap is a plan, not a claim that the milestones are implemented. Hardware
-regression testing is required before treating v0.3.2 as a stable release.
+regression testing is deferred to **v0.3.6** by user authorization. Intermediate
+builds must pass automated acceptance and remain development checkpoints. No
+unverified build may enter the stable update channel.

@@ -245,6 +245,7 @@ bool save_read(int slot)
     /* the variables are read aside first: a converted save may leave some at
      * the game's defaults, which only running its init code gives */
     Value *vals = calloc(nvars ? nvars : 1, sizeof(Value));
+    if (!vals || !vm->vars) { free(vals); fclose(f); LOG("memory: save load allocation failed"); return false; }
     bool defaults = false;
     for (u32 i = 0; i < nvars && ok; i++) {
         Value *v = &vals[i];
@@ -258,6 +259,7 @@ bool save_read(int slot)
             ok &= rdf(f, &len, 4) && len < 65536;
             if (ok) {
                 char *s = malloc(len + 1);
+                if (!s) { ok = false; break; }
                 ok &= rdf(f, s, len);
                 s[len] = 0;
                 v->type = VAL_STR;

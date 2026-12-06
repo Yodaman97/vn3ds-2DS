@@ -132,9 +132,9 @@ void story_snapshot(void)
     p.step = step;
     p.time = platform_time();
     if (E.vm.say_who[0])
-        snprintf(p.preview, sizeof(p.preview), "%s: %s", E.vm.say_who, E.vm.say_text);
+        snprintf(p.preview, sizeof(p.preview), "%.30s: %.63s", E.vm.say_who, E.vm.say_text);
     else
-        snprintf(p.preview, sizeof(p.preview), "%s", E.vm.say_text);
+        snprintf(p.preview, sizeof(p.preview), "%.95s", E.vm.say_text);
     for (char *c = p.preview; *c; c++)
         if (*c == '\n')
             *c = ' ';

@@ -27,9 +27,11 @@ void value_free(Value *v)
 
 void value_set_str(Value *v, const char *s)
 {
+    char *copy = strdup(s ? s : "");
+    if (!copy) { LOG("memory: string assignment allocation failed"); return; }
     value_free(v);
     v->type = VAL_STR;
-    v->str = strdup(s ? s : "");
+    v->str = copy;
 }
 
 static Value v_num(double d) { Value v = {VAL_NUM, d, NULL}; return v; }
@@ -96,6 +98,7 @@ static void fail(VM *vm, const char *fmt, ...)
 
 static void push(VM *vm, Value v)
 {
+    if (v.type == VAL_STR && !v.str) { fail(vm, "insufficient memory for script string"); return; }
     if (vm->sp >= VM_STACK) {
         value_free(&v);
         fail(vm, "expression stack overflow");
@@ -120,6 +123,7 @@ void vm_init(VM *vm, const Game *g)
     vm->g = g;
     vm->vars = calloc(g->nvars + 1, sizeof(Value));
     vm->state = VM_ENDED;
+    if (!vm->vars) fail(vm, "insufficient memory for game variables");
 }
 
 static void clear_state(VM *vm)
@@ -128,8 +132,9 @@ static void clear_state(VM *vm)
         Value v = pop(vm);
         value_free(&v);
     }
-    for (u32 i = 0; i < vm->g->nvars; i++)
-        value_free(&vm->vars[i]);
+    if (vm->vars)
+        for (u32 i = 0; i < vm->g->nvars; i++)
+            value_free(&vm->vars[i]);
     vm->ncalls = 0;
     vm->nchoices = 0;
     vm->last_char = 0;
@@ -148,6 +153,7 @@ void vm_free(VM *vm)
 
 void vm_new_game(VM *vm)
 {
+    if (!vm->vars) { fail(vm, "insufficient memory for game variables"); return; }
     clear_state(vm);
     vm->pc = vm->g->init_addr;
     vm->resume_pc = vm->pc;
@@ -224,18 +230,21 @@ static void binop(VM *vm, u8 op)
         size_t la = strlen(sa), lb = strlen(sb);
         r.type = VAL_STR;
         r.str = malloc(la + lb + 1);
+        if (!r.str) goto done;
         memcpy(r.str, sa, la);
         memcpy(r.str + la, sb, lb + 1);
     } else if (op == OP_MUL && (a.type == VAL_STR || b.type == VAL_STR)) {
         const Value *s = a.type == VAL_STR ? &a : &b;
-        int times = (int)as_num(a.type == VAL_STR ? &b : &a);
-        size_t ls = strlen(s->str);
+        double count = as_num(a.type == VAL_STR ? &b : &a);
+        int times = !isfinite(count) || count <= 0 ? 0 : count > 4096 ? 4096 : (int)count;
+        size_t ls = s->str ? strlen(s->str) : 0;
         if (times < 0)
             times = 0;
         if (ls * (size_t)times > 4096)
             times = (int)(4096 / (ls ? ls : 1));
         r.type = VAL_STR;
         r.str = malloc(ls * (size_t)times + 1);
+        if (!r.str) goto done;
         for (int i = 0; i < times; i++)
             memcpy(r.str + ls * (size_t)i, s->str, ls);
         r.str[ls * (size_t)times] = 0;
@@ -264,6 +273,7 @@ static void binop(VM *vm, u8 op)
         }
         r = v_num(v);
     }
+done:
     value_free(&a);
     value_free(&b);
     push(vm, r);
@@ -346,6 +356,7 @@ static Value coll_value(const char *v)
     if (v[0] == 'b')
         return v_bool(v[1] == '1');
     Value r = {VAL_STR, 0, malloc(n)};
+    if (!r.str) return r;
     memcpy(r.str, v + 1, n - 1);
     r.str[n - 1] = 0;
     return r;
@@ -366,6 +377,7 @@ static Value coll_set(const char *c, const char *key, const Value *v)
     }
     size_t cl = strlen(c), kl = strlen(key), vl = strlen(vbuf);
     char *out = malloc(cl + kl + vl + 3), *o = out;
+    if (!out) return (Value){VAL_STR, 0, NULL};
     const char *val, *e = coll_find(c, key, &val);
     if (e) {   /* everything but the old entry */
         const char *end = strchr(e, C_END) + 1;
@@ -477,12 +489,14 @@ static void callf(VM *vm, u8 fn, u8 nargs)
         size_t oa = utf8_offset(s, (size_t)a), ob = utf8_offset(s, (size_t)b);
         r.type = VAL_STR;
         r.str = malloc(ob - oa + 1);
+        if (!r.str) break;
         memcpy(r.str, s + oa, ob - oa);
         r.str[ob - oa] = 0;
         break;
     }
     case 13: case 14: case 15: case 16: case 17: { /* upper lower title strip capitalize */
         char *s = strdup(nargs && args[0].type == VAL_STR ? args[0].str : "");
+        if (!s) { r = (Value){VAL_STR, 0, NULL}; break; }
         if (fn == 16) {
             char *b = s;
             while (*b && isspace((unsigned char)*b))
@@ -560,7 +574,7 @@ static void callf(VM *vm, u8 fn, u8 nargs)
 
 #define NEED(n)                                                   \
     do {                                                          \
-        if (vm->pc + (n) > g->code_size) {                        \
+        if (vm->pc > g->code_size || (n) > g->code_size - vm->pc) {                        \
             fail(vm, "truncated instruction");                    \
             return;                                               \
         }                                                         \

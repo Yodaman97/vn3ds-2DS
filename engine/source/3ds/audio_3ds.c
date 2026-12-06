@@ -441,10 +441,13 @@ bool audio_init(void)
     }
     ndspSetOutputMode(NDSP_OUTPUT_STEREO);
     for (int ch = 0; ch < CH_COUNT; ch++)
-        for (int i = 0; ch != CH_MUSIC && i < NBUF; i++)
+        for (int i = 0; ch != CH_MUSIC && i < NBUF; i++) {
             S[ch].pcm[i] = linearAlloc(BUF_BYTES);
+            if (!S[ch].pcm[i]) goto no_memory;
+        }
     for (int i = 0; i < MOUT; i++) {
         mpcm[i] = linearAlloc(MOUT_FRAMES * 2 * sizeof(s16));
+        if (!mpcm[i]) goto no_memory;
         mwb[i].status = NDSP_WBUF_DONE;
     }
     music_init();
@@ -462,6 +465,21 @@ bool audio_init(void)
     if (!athread_ok)
         LOG("audio: no audio thread; feeding NDSP from the main loop");
     return true;
+no_memory:
+    /* No worker or decoder exists yet. Keep offline play available without sound. */
+    for (int ch = 0; ch < CH_COUNT; ch++)
+        for (int i = 0; i < NBUF; i++) {
+            if (S[ch].pcm[i]) linearFree(S[ch].pcm[i]);
+            S[ch].pcm[i] = NULL;
+        }
+    for (int i = 0; i < MOUT; i++) {
+        if (mpcm[i]) linearFree(mpcm[i]);
+        mpcm[i] = NULL;
+    }
+    ndspExit();
+    ndsp_ok = false;
+    LOG("memory: audio buffers unavailable; continuing without sound");
+    return false;
 }
 
 void audio_vox_free(void);

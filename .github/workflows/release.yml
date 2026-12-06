@@ -1,5 +1,5 @@
-# v0.3.2 foundation only. Produces test artifacts, never publishes a release.
-name: Foundation CI
+# Development milestones only. Produces test artifacts, never publishes a release.
+name: Milestone CI
 on:
   push:
     branches: ['**']
@@ -24,7 +24,7 @@ jobs:
           sh tools/build/build_3ds.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vn3ds-2ds-v0.3.2-test-${{ github.sha }}
+          name: vn3ds-2ds-v0.3.3-test-${{ github.sha }}
           path: build/artifacts/
           if-no-files-found: error
           retention-days: 90
@@ -40,15 +40,20 @@ jobs:
       - name: Host dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config zlib1g-dev libogg-dev libvorbis-dev ffmpeg
+          sudo apt-get install -y build-essential pkg-config zlib1g-dev libogg-dev libvorbis-dev libcurl4-openssl-dev openssl ffmpeg
           python -m pip install -r tests/requirements.txt
           pkg-config --exists ogg vorbisfile
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: vn3ds-2ds-v0.3.2-test-${{ github.sha }}
+          name: vn3ds-2ds-v0.3.3-test-${{ github.sha }}
           path: engine
       - name: Foundation regressions
-        run: python tests/test_foundation.py
+        run: |
+          python tests/test_foundation.py
+          python tests/test_update.py
+          python tests/test_stability.py
+          python tests/test_gfx_init.py
+          python tests/test_audio_init.py
       - name: Existing engine and converter tests
         run: |
           set -o pipefail

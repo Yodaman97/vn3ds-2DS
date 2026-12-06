@@ -11,8 +11,6 @@ with tempfile.TemporaryDirectory(prefix="vn3ds-foundation-") as temp:
     for name, sources, flags in [
         ("gc", ["tests/foundation/gc_policy.c"],
          ["-Iengine/third_party/pocketpy", "-DPK_ENABLE_OS=0", "-lm"]),
-        ("updater", ["tests/foundation/updater_disabled.c", "engine/source/update.c"],
-         ["-Iengine/source", '-DVN3DS_VERSION="v0.3.2"']),
     ]:
         exe = str(Path(temp) / name)
         subprocess.run(cc + ["-O2", "-std=gnu11"] + sources + flags + ["-o", exe],
