@@ -40,7 +40,7 @@ CFLAGS   += -I$(TOPDIR)/third_party/pocketpy -DPK_ENABLE_OS=0
 ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS     := -lcitro2d -lcitro3d -lvnopus -lvnpy -lvorbisidec -logg -lz -lctru -lm
+LIBS     := -lcitro2d -lcitro3d -lvnopus -lvnpy -lvorbisidec -logg -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm
 LIBDIRS  := $(PORTLIBS) $(CTRULIB)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))

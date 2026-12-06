@@ -2,10 +2,10 @@
 # Run inside the pinned image, or with its /opt/devkitpro tree extracted.
 set -eu
 cd "$(dirname "$0")/../.."
-VERSION=${VERSION:-v0.3.2-test}
+VERSION=${VERSION:-v0.3.3-test}
 case "$VERSION" in
-    dev|v0.3.2|v0.3.2-test) ;;
-    *) echo "This foundation builds only dev, v0.3.2-test or v0.3.2" >&2; exit 1 ;;
+    dev|v0.3.3|v0.3.3-test) ;;
+    *) echo "This checkpoint builds only approved milestones through v0.3.3" >&2; exit 1 ;;
 esac
 : "${DEVKITPRO:?Set DEVKITPRO to the pinned devkitPro directory}"
 export DEVKITPRO="$(cd "$DEVKITPRO" && pwd -P)"
@@ -32,7 +32,7 @@ fi
     printf 'project=VN3DS-2DS\nversion=%s\ncommit=%s\n' "$VERSION" "$(git rev-parse HEAD)"
     printf 'working_tree_dirty=%s\n' "$(test -z "$(git status --porcelain --untracked-files=normal)" && echo false || echo true)"
     printf 'toolchain_image=%s\nsource_date_epoch=%s\n' "$VN3DS_BUILD_IMAGE" "$SOURCE_DATE_EPOCH"
-    printf 'self_updates=disabled\nminimum_hardware=original Nintendo 2DS\nhardware_tested=false\n'
+    printf 'self_updates=fork-only-manual-install\nminimum_hardware=original Nintendo 2DS\nhardware_tested=false\n'
     printf 'repeat_build_compared=%s\n' "${VERIFY_REPRODUCIBLE:-1}"
     arm-none-eabi-gcc --version | head -1
     make --version | head -1

@@ -1,6 +1,7 @@
 /* Ogg Opus (opusfile) and Ogg Vorbis (Tremor) decoding; see audio_dec.h. */
 
 #include "audio_dec.h"
+#include <limits.h>
 #include "vfs.h"
 
 #include <limits.h>
@@ -146,6 +147,7 @@ u8 *adec_read_file(const char *path, size_t max, size_t *len)
 static size_t mem_read(void *ptr, size_t size, size_t nmemb, void *src)
 {
     MemSrc *m = src;
+    if (m->at > m->n || (size && nmemb > SIZE_MAX / size)) return 0;
     size_t want = size * nmemb, left = m->n - m->at;
     if (want > left)
         want = left;
@@ -304,7 +306,7 @@ static long read_some(ADec *d, s16 *pcm, long frames)
 long adec_fill(ADec *d, s16 *pcm, long frames, bool loop, bool *ended)
 {
     long got = 0;
-    int empty = 0;
+    int empty = 0, holes = 0;
     *ended = false;
     while (got < frames) {
         long r = read_some(d, pcm + got * d->channels, frames - got);
@@ -316,7 +318,7 @@ long adec_fill(ADec *d, s16 *pcm, long frames, bool loop, bool *ended)
                 continue;
             *ended = true;
             break;
-        } else if (r != HOLE) {
+        } else if (r != HOLE || ++holes > 64) {
             *ended = true;
             break;
         }
@@ -332,7 +334,12 @@ s16 *adec_load_mono(const char *path, float max_seconds, u32 *frames_out, long *
         return NULL;
     long rate = d.rate;
     int ch = d.channels;
-    long cap = (long)(rate * max_seconds);
+    double requested = (double)rate * max_seconds;
+    if (ch < 1 || ch > 2 || rate <= 0 || !isfinite(requested) || requested <= 0 ||
+        requested >= LONG_MAX || requested > SIZE_MAX / (sizeof(s16) * (unsigned)ch)) {
+        adec_close(&d); return NULL;
+    }
+    long cap = (long)requested;
     s16 *pcm = cap > 0 ? malloc((size_t)cap * ch * sizeof(s16)) : NULL;
     bool ended;
     long got = pcm ? adec_fill(&d, pcm, cap, false, &ended) : 0;

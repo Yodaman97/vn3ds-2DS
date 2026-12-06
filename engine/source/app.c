@@ -1,4 +1,5 @@
 #include "app.h"
+#include "diagnostics.h"
 #include "link.h"
 #include "export.h"
 #include "vfs.h"
@@ -139,6 +140,7 @@ void app_error(const char *msg)
 {
     snprintf(E.error, sizeof(E.error), "%s", msg);
     LOG("error: %s", msg);
+    memory_note("error");
     E.screen = SCR_ERROR;
     E.overlay = OV_NONE;
 }
@@ -207,6 +209,7 @@ static void unload_game(void)
     vm_free(&E.vm);
     game_free(&E.game);
     E.loaded = false;
+    memory_note("game-unloaded");
     net_set_live_game(NULL);
     if (!E.quit)
         sync_event(SYNC_LIBRARY);   /* back in the library: a computer may take the saves */
@@ -467,6 +470,13 @@ static bool load_game_dir(const char *dir, const char *id)
         E.has_resume = save_peek(id, RESUME_SLOT, &info);
     }
     vm_init(&E.vm, &E.game);
+    if (E.vm.state == VM_ERROR) {
+        E.opening = false;
+        char message[256]; snprintf(message, sizeof(message), "%s", E.vm.error);
+        unload_game();
+        app_error(message);
+        return false;
+    }
     opening_step("Tuning the voices", 0.6f);
     talk_load_bank();
     E.music_res = -1;
@@ -475,6 +485,7 @@ static bool load_game_dir(const char *dir, const char *id)
     LOG("open %s: ready after %u ms", E.opening_title, (unsigned)(platform_ms() - opening_t0));
     E.opening = false;
     E.opening_title[0] = 0;
+    memory_note("game-loaded");
     return true;
 }
 
@@ -1575,8 +1586,8 @@ static void rx_done_toast(void)
  * for a transfer: a corner icon shows it, and the home screen its card. */
 static void rx_update(Input *in)
 {
-    net_poll();
-    update_poll();  /* a newer vn3ds release (update.h) */
+    update_poll();
+    if (!update_busy()) net_poll();  /* avoid receiver/update writes racing */
     if (sync_poll()) {   /* a computer synced saves: what the screens show may have changed */
         app_toast("Saves updated from your computer");
         if (E.loaded) {
@@ -1686,7 +1697,11 @@ static void update_frame(const Input *in_real, float dt)
             app_receive_close();
         break;
     }
+    case SCR_UPDATE:
+        update_screen_input(in);
+        break;
     case SCR_GAMELIST:
+        if ((in->down & KEY_SELECT_) || ((in->down & KEY_TOUCH_) && in->tx >= 220 && in->ty < 26)) { update_screen_open(); break; }
         home_update(in, dt);   /* home.c */
         break;
     case SCR_TITLE:

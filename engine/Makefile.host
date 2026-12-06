@@ -33,7 +33,7 @@ PY_CFLAGS := -Ithird_party/pocketpy
 
 $(OUT): $(SRC) $(wildcard source/*.h) host/font_data.h host/host.h $(OPUS_LIB) $(PY_OBJ)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(AUDIO_CFLAGS) $(PY_CFLAGS) -o $@ $(SRC) $(PY_OBJ) $(AUDIO_LIBS) -lz -lm -lpthread
+	$(CC) $(CFLAGS) $(AUDIO_CFLAGS) $(PY_CFLAGS) -o $@ $(SRC) $(PY_OBJ) $(AUDIO_LIBS) -lz -lm -lpthread -lcurl
 
 $(PY_OBJ): third_party/pocketpy/pocketpy.c third_party/pocketpy/pocketpy.h
 	@mkdir -p $(dir $@)

@@ -1,4 +1,4 @@
-# VN3DS-2DS v0.3.2 foundation builds
+# VN3DS-2DS v0.3.3 development builds
 
 ## Install the test player
 
@@ -12,8 +12,9 @@ entry cannot start the upstream player. Back up saves and the working player fir
 A 3DSX is launched through Homebrew Launcher, not installed through FBI. CIA
 packaging is planned for v0.3.7. This build has not been tested on physical hardware.
 
-All self-updates are disabled regardless of version or `update.cfg`. Manual
-replacement still works. Upstream Mac/Windows installers bundle an upstream
+v0.3.2 self-updates remain disabled in its preserved checkpoint. v0.3.3 adds
+the [fork-only updater](UPDATER.md), with checks off by default and explicit
+installation confirmation. Manual replacement still works. Upstream Mac/Windows installers bundle an upstream
 player; do not use them to install the fork. For game transfers with an upstream
 CLI, pass `--no-engine`, or explicitly set `VN3DS_ENGINE` to the fork's 3DSX.
 The inherited Mac UI has no equivalent guarantee. SD copying is the simplest
@@ -44,7 +45,8 @@ layers' `opt/devkitpro` directory can be extracted into a writable directory.
 Set `DEVKITPRO` to that directory and run the same script. Linux host compatibility
 is required for these tools; the Docker method is the canonical environment.
 
-`VERSION` defaults to `v0.3.2-test`; the script accepts only that, `dev` or `v0.3.2`.
+`VERSION` defaults to `v0.3.3-test`; this branch accepts that, `dev` or `v0.3.3`.
+To reproduce v0.3.2, check out `checkpoints/v0.3.2` and use its own build script.
 The script cleans before compiling, normalizes source and SDK paths in debug info, sets
 `SOURCE_DATE_EPOCH` from the source commit, and compares two clean 3DSX, ELF and
 SMDH builds. `VERIFY_REPRODUCIBLE=0` skips the second build for local iteration.
@@ -64,20 +66,22 @@ or injected for these builds.
 
 ## Automated validation
 
-Foundation CI runs on pushes, pull requests and manual dispatches with read-only
+Milestone CI runs on pushes, pull requests and manual dispatches with read-only
 repository permissions. Action revisions and the engine container are pinned.
 The engine job uploads artifacts; the host job downloads the matching 3DSX, then
 checks existing converter/engine functionality. There is no automatic release
 publication. The inherited Pages deployment is disabled for this fork because
 its site and installers still direct users to upstream.
 
-Host requirements: C compiler, make, pkg-config, zlib, libogg, libvorbis, FFmpeg,
+Host requirements: C compiler, make, pkg-config, zlib, libogg, libvorbis, libcurl, OpenSSL, FFmpeg,
 Python 3.12 and `python -m pip install -r tests/requirements.txt`.
 Confirm `pkg-config --exists ogg vorbisfile` before building: without these the
 host engine silently omits decoders and audio tests lose coverage.
 
 ```sh
 python3 tests/test_foundation.py
+python3 tests/test_update.py
+python3 tests/test_stability.py
 sh tests/run_tests.sh
 sh tests/run_routes.sh
 python3 tests/test_tempo.py
@@ -86,8 +90,8 @@ sh tests/test_cli_delivery.sh
 ```
 
 The foundation harnesses run the real PocketPy collector through allocation
-churn and both adaptive bounds, and link the updater without network, filesystem
-or platform dependencies. The main suite covers scripts, save/load, packs,
+churn and both adaptive bounds, and check the updater against controlled HTTPS and filesystem fixtures.
+The allocation harness runs ASan, UBSan and (in CI) leak detection. The main suite covers scripts, save/load, packs,
 standalone apps, save sync, receiver timeouts, netloader transfers, JPEG,
 stereo/video encoding, archives, CG patches, minigames and Python screens.
 

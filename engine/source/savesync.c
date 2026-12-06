@@ -278,7 +278,7 @@ static bool do_get(int fd)
     u32 none = 0xFFFFFFFF;
     if (!sync_path_ok(rel))
         return tx_all(fd, &none, 4);
-    snprintf(full, sizeof(full), "%s/%s", E.root, rel);
+    if (!path_join(full, sizeof(full), E.root, rel)) return tx_all(fd, &none, 4);
     FILE *f = fopen(full, "rb");
     u8 *data = NULL;
     long size = -1;
@@ -309,8 +309,8 @@ static bool do_put(int fd)
         return false;
     }
     u8 status = 1;
-    if (sync_path_ok(rel) && size >= 16 && !memcmp(data, "VNSV", 4)) {
-        snprintf(full, sizeof(full), "%s/%s", E.root, rel);
+    if (sync_path_ok(rel) && size >= 16 && !memcmp(data, "VNSV", 4) &&
+        path_join(full, sizeof(full), E.root, rel)) {
         snprintf(part, sizeof(part), "%s.part", full);
         make_dirs_for(full);
         FILE *f = fopen(part, "wb");
@@ -339,8 +339,7 @@ static bool do_delete(int fd)
     if (!read_path(fd, rel, sizeof(rel)))
         return false;
     u8 status = 1;
-    if (sync_path_ok(rel)) {
-        snprintf(full, sizeof(full), "%s/%s", E.root, rel);
+    if (sync_path_ok(rel) && path_join(full, sizeof(full), E.root, rel)) {
         struct stat st;
         status = stat(full, &st) == 0 ? 0 : 1;
         if (!status) {

@@ -1,3 +1,7 @@
+For the v0.3.3 development pass, see [the stability report](docs/V0_3_3_REPORT.md)
+and [independent updater instructions](docs/UPDATER.md). Hardware acceptance is
+scheduled for v0.3.6; no unverified stable update is published.
+
 # VN3DS-2DS community fork
 
 Based on [arminjamak/vn3ds](https://github.com/arminjamak/vn3ds) v0.3.1.

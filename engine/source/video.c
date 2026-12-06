@@ -699,6 +699,9 @@ static bool open_cvid(Video *v, const u8 *h)
     v->nframes = rd_u32(h + 28);
     v->loop = rd_u32(h + 32) & 1;
     v->version = rd_u16(h + 4);
+    if (!pow2_ok(tw, iw) || !pow2_ok(th, ih) || iw <= 0 || ih <= 0 ||
+        !(v->fps > 0.5f && v->fps <= 120) || !v->nframes || v->nframes > 1000000)
+        return false;
     v->raw = (size_t)tw * th * 2;
     v->ntiles = (u32)(tw / 8) * (u32)(th / 8);
     v->offs = malloc(4 * v->nframes);
@@ -748,6 +751,7 @@ static bool open_video(Video *v, s32 res)
 static bool decode(Video *v, u32 k)
 {
     u32 n = v->sizes[k];
+    if (!n || n > v->raw + v->ntiles / 8 + 65536) return false;
     if (n > v->zcap) {
         free(v->zbuf);
         v->zbuf = malloc(n);

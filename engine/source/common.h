@@ -64,3 +64,10 @@ int utf8_decode(const char *s, u32 *cp);
 size_t utf8_offset(const char *s, size_t n);
 size_t utf8_len(const char *s);
 u32 crc32_update(u32 crc, const void *data, size_t len);
+
+/* Reject overlong paths instead of silently selecting a different file. */
+static inline bool path_join(char *out, size_t cap, const char *dir, const char *name)
+{
+    int n = snprintf(out, cap, "%s/%s", dir, name);
+    return n >= 0 && (size_t)n < cap;
+}

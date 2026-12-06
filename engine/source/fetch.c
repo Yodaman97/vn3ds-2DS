@@ -287,7 +287,7 @@ static u8 rbuf[32 * 1024];
 static bool fetch_file(const char *dir, const char *rel, u64 size, u32 crc)
 {
     char full[460], part[470], url[600];
-    snprintf(full, sizeof(full), "%s/%s", dir, rel);
+    if (!path_join(full, sizeof(full), dir, rel)) return false;
     if (file_size(full) == size) {   /* already here (a finished file only ever has its real name) */
         NET.bytes_done += size;
         NET.bytes_skipped += size;

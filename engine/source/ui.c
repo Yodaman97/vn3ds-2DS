@@ -3,6 +3,7 @@
 #define VN3DS_SITE "vn3ds.com"
 
 #include "app.h"
+#include "update.h"
 #include "link.h"
 #include "fetch.h"
 #include "leaderboard.h"
@@ -252,7 +253,7 @@ static const char *PREF_NAMES[NUM_PREFS] = {
 
 static int slot_buttons(Button *b, int n, int max)
 {
-    static char labels[SLOTS_PER_PAGE][8];
+    static char labels[SLOTS_PER_PAGE][12];
     for (int i = 0; i < SLOTS_PER_PAGE; i++) {
         int c = i % 2, r = i / 2;
         snprintf(labels[i], sizeof(labels[i]), "%d", E.slot_page * SLOTS_PER_PAGE + i + 1);
@@ -286,6 +287,7 @@ int ui_buttons(Button *b, int max)
 {
     int n = 0;
     switch (E.screen) {
+    case SCR_UPDATE: break;
     case SCR_MGMENU: {
         static char labels[16][96];
         int cnt = mg_count();
@@ -933,7 +935,9 @@ void ui_draw_opening(int eye)
 
 void ui_draw_top(int eye)
 {
+    if (E.screen == SCR_UPDATE) { update_screen_draw(eye); return; }
     switch (E.screen) {
+    case SCR_UPDATE: break;
     case SCR_GAMELIST:
         home_draw_top(eye);
         break;
@@ -1141,10 +1145,12 @@ static void pref_value(int row, char *out, size_t len)
 
 void ui_draw_bottom(void)
 {
+    if (E.screen == SCR_UPDATE) { update_screen_draw(-1); return; }
     gfx_gradient(0, 0, BOT_W, BOT_H, RGBA(14, 14, 16, 255), BLACK);
     Button b[48];
     int n;
     switch (E.screen) {
+    case SCR_UPDATE: break;
     case SCR_RECEIVE:   /* a dark overlay over the home screen */
         home_draw_bottom();
         gfx_rect(0, 0, BOT_W, BOT_H, RGBA(0, 0, 0, 222));
@@ -1163,6 +1169,8 @@ void ui_draw_bottom(void)
         break;
     case SCR_GAMELIST:
         home_draw_bottom();
+        ui_rrect(220, 2, 98, 22, 5, FILL2);
+        gfx_text("Updates", 231, 6, .45f, WHITE);
         return;
     case SCR_TITLE:
         header(E.game.title);
