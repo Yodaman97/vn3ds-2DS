@@ -70,7 +70,7 @@ The v0.3.2 source and artifacts are preserved as a separate checkpoint.
 | Version | Scope |
 |---|---|
 | **v0.3.2** | Low-memory optimization and reproducible builds. Establish the source baseline, validate CI/tests, disable upstream self-updates and produce a 3DSX test build. |
-| v0.3.3 | Crash prevention and independent updater. |
+| **v0.3.3** | Crash prevention and independent updater. Automated acceptance passed; separate development checkpoint preserved. See [report](docs/V0_3_3_REPORT.md). |
 | v0.3.4 | B-button rollback and dialogue history improvements. |
 | v0.3.5 | Original game menus and screen-language support. |
 | v0.3.6 | Dynamic dual-screen integration. |

@@ -79,17 +79,52 @@ writes its preferences, staged executable, journal and player backup.
   SHA mismatch, low storage, staged install, interrupted rename state, damaged
   backup, successful recovery, HTTPS trust failures, blocked HTTP/redirects,
   truncated/network-failed downloads and the actual asynchronous worker flow.
-- GC regression passes with the original low-memory policy.
-- Full regression/CI acceptance and final hashes are recorded below after runs
-  finish. v0.3.4 must not begin before these acceptance checks pass.
+- The same ten updater tests also pass locally with ASan/UBSan enabled.
+- Every graphics initialization allocation and every NDSP audio buffer allocation
+  has an SDK-boundary fault-injection check. Required graphics failures exit
+  cleanly; audio failures preserve play without sound. Missing audio-thread
+  creation retains the inherited main-loop fallback.
+- The actual cross-built executable passes validation, staged replacement and
+  recovery through the production updater core on the host filesystem.
+- A complete sanitized host player passes dialogue progression and save/load.
+- GC regression passes 90,000 allocation iterations with the original low-memory policy.
+- The full existing local engine/converter suite and all 21 routes pass. The
+  smoothness fixture records 1,667 post-advance frames, no frames over 8 ms or
+  synchronous picture loads, and 15 gapless/click-free music splices. These are
+  host fixture results, not device performance claims.
+- Local fake-SD, Wi-Fi and Homebrew Launcher netloader CLI delivery all pass,
+  including repeat sends with no changes and byte-identical delivered files.
+- Tempo fixture: 56 tracks pass its acceptance criteria; six leaderboard tests pass.
+- CI's engine job passed two-build reproducibility. Downloaded CI 3DSX, ELF and
+  SMDH were compared directly and are byte-identical to the local checkpoint.
+- Final push CI passed every job and step at source revision `4487993`:
+  https://github.com/Yodaman97/vn3ds-2DS/actions/runs/47592268773 . This includes
+  LeakSanitizer, the complete regression suite, 21 routes, CLI delivery, tempo
+  and leaderboard tests. The v0.3.3 automated acceptance gate is satisfied.
+- Pull-request CI also passed every job and step:
+  https://github.com/Yodaman97/vn3ds-2DS/actions/runs/47592272789 .
 
 The texture cache remains 20 MiB with an 8 MiB preload limit. The updater streams
 files rather than buffering entire executables; hash scratch is 8 KiB, manifests
 are limited to 4 KiB, and its worker stack is 64 KiB. HTTPS libraries/certificates
-add code and read-only data, plus temporary TLS heap usage. The initial linked
-build adds about 0.9 MiB to executable text/data and about 15 KiB to static BSS;
-final ELF measurements will be recorded with the checkpoint. These are linked
-sizes, not measurements of peak memory or frame time on an original 2DS.
+add code and read-only data, plus temporary TLS heap usage. The linked build adds 920,268 bytes of text/read-only data, 808 bytes of writable
+data and 14,568 bytes of static BSS compared with v0.3.2.
+
+| ELF section | v0.3.2 bytes | v0.3.3 bytes |
+|---|---:|---:|
+| Text/read-only | 1,623,764 | 2,544,032 |
+| Data | 24,360 | 25,168 |
+| BSS | 1,581,704 | 1,596,272 |
+
+The installable 3DSX is 2,606,072 bytes. Two clean builds produce identical 3DSX,
+ELF and SMDH, with `working_tree_dirty=false` in provenance at source commit
+`4487993c9e142d8097bea132b0ca175830948b21`. SHA-256 values:
+
+- 3DSX: `5935cf00fc706eb66147b62b1ddbf549814b5a9f5d5db13cab422f001cabb25f`
+- ELF: `fa817aaa3dd9e18c34deb554c03872c70ccd90a2b8d13d93bc4cea604c08cf13`
+- SMDH: `a7a5738c869037e8b8e8c50cf24f1f8ffe435bc62673a95a3fa4b53a4523bd81`
+
+These are linked sizes, not measurements of peak memory or frame time on an original 2DS.
 
 ## Remaining verification
 
@@ -98,3 +133,72 @@ low-memory recovery, GPU/NDSP resource cleanup, long sessions, TLS with correct
 and incorrect clocks, Wi-Fi failures, SD-full conditions, interrupted installs,
 launching the recovery backup and restart behavior. Preserve a computer-side
 backup before destructive SD fault tests. Hardware outcomes are not claimed.
+
+## Source history and file inventory
+
+- `d6799df61632932e494c8701c27e4ec243cd903f`: loader/VM/save hardening,
+  diagnostics, independent updater, transport, UI, controlled fixtures and docs.
+- `51e496bfbcb481d94ff0243dbadad07a2086a203`: graphics initialization failure
+  recovery and SDK-boundary fault injection.
+- `5a7e72880f03358d403ecb8a674221c3d92b297c`: NDSP buffer failure recovery,
+  audio fault injection, persistent restart notification.
+- `4487993c9e142d8097bea132b0ca175830948b21`: safe string assignment under
+  allocation failure and self-aliasing; additional fault-injection assertions.
+
+Changed paths from the merged foundation through the validated source revision:
+
+```text
+.github/workflows/release.yml
+.gitignore
+FORK.md
+README.md
+docs/BUILD_2DS.md
+docs/UPDATER.md
+docs/V0_3_3_REPORT.md
+engine/Makefile
+engine/Makefile.host
+engine/source/3ds/audio_3ds.c
+engine/source/3ds/gfx_3ds.c
+engine/source/3ds/main_3ds.c
+engine/source/app.c
+engine/source/app.h
+engine/source/audio_dec.c
+engine/source/common.h
+engine/source/diagnostics.c
+engine/source/diagnostics.h
+engine/source/fetch.c
+engine/source/game.c
+engine/source/save.c
+engine/source/savesync.c
+engine/source/story.c
+engine/source/ui.c
+engine/source/update.c
+engine/source/update.h
+engine/source/update_core.c
+engine/source/update_core.h
+engine/source/update_http.c
+engine/source/update_http.h
+engine/source/update_ui.c
+engine/source/video.c
+engine/source/vm.c
+engine/third_party/curl-COPYING
+engine/third_party/mbedtls-LICENSE
+engine/third_party/update-ca-NOTICE.md
+engine/third_party/update_ca.h
+tests/run_routes.sh
+tests/stability/alloc_driver.c
+tests/stability/game/game/script.rpy
+tests/stability/update_driver.c
+tests/stability/update_flow.c
+tests/stability/update_ui_driver.c
+tests/test_audio_init.py
+tests/test_foundation.py
+tests/test_gfx_init.py
+tests/test_stability.py
+tests/test_update.py
+tools/build/build_3ds.sh
+tools/build/make_update_manifest.py
+```
+
+The subsequent checkpoint report commit changes documentation only. The binary's
+source identity is the clean source revision recorded in `build-info.txt`.

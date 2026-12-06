@@ -82,6 +82,8 @@ host engine silently omits decoders and audio tests lose coverage.
 python3 tests/test_foundation.py
 python3 tests/test_update.py
 python3 tests/test_stability.py
+python3 tests/test_gfx_init.py
+python3 tests/test_audio_init.py
 sh tests/run_tests.sh
 sh tests/run_routes.sh
 python3 tests/test_tempo.py
@@ -97,8 +99,8 @@ stereo/video encoding, archives, CG patches, minigames and Python screens.
 
 Browser/relay tests remain on hold as documented in upstream's main test runner:
 the player no longer initiates the relay connection. Mac/Windows bundled installer
-tests and CIA tests are outside this foundation. Desktop timings are not evidence
-of original-2DS performance. Refer to [the foundation report](V0_3_2_FOUNDATION_REPORT.md) for actual outcomes,
+tests and CIA tests are outside this milestone. Desktop timings are not evidence
+of original-2DS performance. Refer to [the v0.3.3 report](V0_3_3_REPORT.md) for current outcomes,
 including failures and any omitted checks.
 
 ## Compare the known hardware reference
@@ -115,7 +117,8 @@ compares every byte. A new source build will have a different hash.
 
 ## Hardware acceptance still required
 
-On an original 2DS, compare this test build with the working low-memory reference:
+Comprehensive physical testing is deferred to v0.3.6 by user authorization.
+At that milestone, on an original 2DS, compare this test build with the working low-memory reference:
 boot offline, open the same converted game, load a copied existing save, exercise
 menus/choices and repeated scene changes, save/restart/load, and play a longer
 session. Repeat with Wi-Fi enabled and an old `update.cfg` present. Record the
