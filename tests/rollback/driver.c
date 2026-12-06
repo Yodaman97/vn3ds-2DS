@@ -8,7 +8,7 @@ void *__real_calloc(size_t,size_t);
 char *__real_strdup(const char*);
 void *__wrap_calloc(size_t n,size_t z){if(fail_alloc>=0 && alloc_count++==fail_alloc)return NULL;return __real_calloc(n,z);}
 char *__wrap_strdup(const char*s){if(fail_alloc>=0 && alloc_count++==fail_alloc)return NULL;return __real_strdup(s);}
-static void key(u32 k){Input i={0};i.down=i.held=k;app_update(&i,1.0f/60);}
+static void key(u32 k){Input i={0};i.down=i.held=k;app_update(&i,1.0f/60);bg_idle();}
 static void next(void){E.text_done=true;key(KEY_A_);}
 static void say(const char *s){assert(E.vm.state==VM_SAY);if(strcmp(E.vm.say_text,s)){fprintf(stderr,"Expected %s, got %s\n",s,E.vm.say_text);abort();}}
 int main(int argc,char **argv){
@@ -17,7 +17,7 @@ int main(int argc,char **argv){
  if(argc==4){assert(!E.game.rollback_supported || !E.game.rollback_enabled);next();assert(!app_rollback());app_shutdown();audio_exit();gfx_exit();puts("PASS: policy fails closed while gameplay continues");return 0;}
  say("First 0.");assert(!app_rollback());s32 image=E.stage.s[0].image;assert(E.stage.n==2);s32 actor=E.stage.s[1].image;assert(E.music_res>=0);s32 music=E.music_res;
  next();say("Second 7.");assert(E.stage.s[0].image!=image);assert(E.stage.s[1].image!=actor);assert(E.music_res==-1);
- key(KEY_B_);say("First 0.");assert(E.stage.s[0].image==image);assert(E.stage.s[1].image==actor);assert(!strcmp(E.vm.say_who,"Eileen"));assert(E.music_res==music);assert(!strcmp(mg_var_str("note"),"calm"));assert(!strcmp(mg_var_str("flags"),""));
+ key(KEY_B_);say("First 0.");assert(E.stage.s[0].image==image);assert(E.stage.s[1].image==actor);assert(!strcmp(E.vm.say_who,"Eileen"));assert(E.music_res==music);assert(audio_playing(CH_MUSIC));assert(!strcmp(mg_var_str("note"),"calm"));assert(!strcmp(mg_var_str("flags"),""));
  for(int i=0;i<100;i++){next();say("Second 7.");assert(app_rollback());say("First 0.");assert(rollback_bytes()<=ROLLBACK_BUDGET);}
  next();next();say("Nested 7.");assert(E.vm.ncalls==1);
  assert(app_rollback());say("Second 7.");assert(E.vm.ncalls==0);
