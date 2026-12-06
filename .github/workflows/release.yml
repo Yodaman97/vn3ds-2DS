@@ -52,6 +52,7 @@ jobs:
           python tests/test_foundation.py
           python tests/test_update.py
           python tests/test_stability.py
+          python tests/test_gfx_init.py
       - name: Existing engine and converter tests
         run: |
           set -o pipefail

@@ -30,6 +30,8 @@ No stable release/channel was published.
   an intrusive list. Enqueuing a free cannot itself run out of memory and leak
   the texture. GPU frees still occur only after frame synchronization. Failed
   capture/snapshot render-target creation releases its allocated texture.
+  Required graphics initialization failures clean up and return to the launcher
+  instead of dereferencing missing render targets or text buffers.
 - Images/video: reject invalid texture dimensions and implausibly large stored
   payloads; validate CVID dimensions, frame counts and compressed-frame bounds
   before allocating/decoding. Existing CVH cleanup paths were reviewed.

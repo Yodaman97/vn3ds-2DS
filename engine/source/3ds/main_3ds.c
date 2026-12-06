@@ -395,7 +395,11 @@ int main(int argc, char **argv)
         snprintf(game_dir, sizeof(game_dir), "romfs:/games/%s", game_id);
     }
     osSetSpeedupEnable(true); /* 804 MHz on New 3DS */
-    gfx_init();
+    if (!gfx_init()) {
+        LOG("memory: graphics initialization failed; returning to launcher");
+        if (log_file) fclose(log_file);
+        return 1;
+    }
     mkdir("sdmc:/3ds", 0777);
     mkdir(ROOT, 0777);
     if (!app_single_game) {
