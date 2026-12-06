@@ -2,6 +2,7 @@
  * scores. The games themselves live in mg_*.c; see minigame.h. */
 
 #include "minigame.h"
+#include "rollback.h"
 #include "leaderboard.h"
 
 #include <stdio.h>
@@ -626,6 +627,7 @@ static void leave(void);
 
 void mg_begin(const MiniGame *g, bool from_story)
 {
+    rollback_clear();
     memset(&MG, 0, sizeof(MG));
     MG.game = g;
     MG.from_story = from_story;

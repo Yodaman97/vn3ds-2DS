@@ -50,6 +50,8 @@ static struct {
 } tcache[TEX_CACHE];
 static int tcache_n;
 
+bool pys_rollback_safe(void) { return !P.on; }
+
 /* ---- the _vn3ds module -------------------------------------------------- */
 
 static bool to_value(py_Ref v, Value *out)

@@ -2,10 +2,10 @@
 # Run inside the pinned image, or with its /opt/devkitpro tree extracted.
 set -eu
 cd "$(dirname "$0")/../.."
-VERSION=${VERSION:-v0.3.3-test}
+VERSION=${VERSION:-v0.3.4-test}
 case "$VERSION" in
-    dev|v0.3.3|v0.3.3-test) ;;
-    *) echo "This checkpoint builds only approved milestones through v0.3.3" >&2; exit 1 ;;
+    dev|v0.3.4|v0.3.4-test) ;;
+    *) echo "This checkpoint builds only approved milestones through v0.3.4" >&2; exit 1 ;;
 esac
 : "${DEVKITPRO:?Set DEVKITPRO to the pinned devkitPro directory}"
 export DEVKITPRO="$(cd "$DEVKITPRO" && pwd -P)"

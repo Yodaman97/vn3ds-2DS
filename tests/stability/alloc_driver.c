@@ -18,6 +18,7 @@ void eng_play(u8 a,s32 b,u8 c,float d,float e) {(void)a;(void)b;(void)c;(void)d;
 void eng_stop(u8 a,float b) {(void)a;(void)b;}
 void eng_window(u8 a) {(void)a;}
 void eng_say_begin(void) {}
+void eng_rollback(int mode,bool value) {(void)mode;(void)value;}
 static void run(VM *vm) {
     for(int i=0;i<20 && vm->state!=VM_ENDED && vm->state!=VM_ERROR;i++) {
         vm_run(vm);

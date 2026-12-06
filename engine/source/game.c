@@ -359,6 +359,18 @@ bool game_load(Game *g, const char *dir, const char *id, char *err, size_t errle
     /* PACK: the game's files inside pack files (optional; else loose files) */
     if (find_section(d, g->size, "PACK", &s))
         g->packed = vfs_mount(dir, s.p, s.size) && vfs_packs() > 0;
+    /* Separate policy leaves game.bin and existing save CRCs unchanged. */
+    char policy[300], line[96];
+    snprintf(policy,sizeof(policy),"%s/rollback.policy",dir);
+    FILE *rf=fopen(policy,"rb");
+    if(rf) {
+        unsigned crc=0,enabled=0;int end=0;
+        if(fgets(line,sizeof(line),rf) && sscanf(line,"VN3DS-ROLLBACK-1 %x %u%n",&crc,&enabled,&end)==2 &&
+           !strcmp(line+end,"\n") && fgetc(rf)==EOF && crc==g->crc && enabled<=1) {
+            g->rollback_supported=true;g->rollback_enabled=enabled;
+        }
+        fclose(rf);
+    }
     return true;
 
 oom:

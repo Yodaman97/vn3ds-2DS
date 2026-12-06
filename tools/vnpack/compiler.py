@@ -44,16 +44,18 @@ BUILTINS = {"renpy.random.randint": 0, "renpy.random.random": 1, "len": 2,
             # sets and dicts kept in a string variable (engine/source/vm.c)
             "_c_has": 18, "_c_add": 19, "_c_del": 20, "_c_get": 21, "_c_set": 22, "_c_len": 23,
             # getattr(store, name) / setattr(store, name, value) with a computed name
-            "_var_get": 24, "_var_set": 25}
+            "_var_get": 24, "_var_set": 25,
+            "renpy.block_rollback": 26, "renpy.fix_rollback": 26,
+            "renpy.suspend_rollback": 27, "_rollback_enabled": 28}
 STR_METHODS = {"upper": "_upper", "lower": "_lower", "title": "_title", "strip": "_strip",
                "capitalize": "_capitalize", "lstrip": "_strip", "rstrip": "_strip"}
 
 # Calls that only affect things the 3DS engine doesn't have.
 IGNORED_CALLS = {
-    "renpy.block_rollback", "renpy.fix_rollback", "renpy.checkpoint",
+    "renpy.checkpoint",
     "renpy.notify", "renpy.save_persistent", "renpy.restart_interaction",
     "renpy.free_memory", "renpy.choice_for_skipping", "renpy.retain_after_load",
-    "renpy.suspend_rollback", "renpy.music.set_volume", "renpy.sound.set_volume",
+    "renpy.music.set_volume", "renpy.sound.set_volume",
     "renpy.music.register_channel", "renpy.start_predict", "renpy.stop_predict",
     "renpy.predict", "renpy.transition", "gui.init", "renpy.dynamic",
     "achievement.grant", "achievement.register", "renpy.vibrate",
@@ -469,6 +471,9 @@ class Compiler:
         except SyntaxError:
             self.warn(line, f"cannot parse define {name}")
             return
+        if name == "config.rollback_enabled":
+            self.meta["rollback_enabled"] = self.const_value(expr) is True
+            return
         if name == "config.name":
             self.meta["title"] = self.const_str(expr)
             return
@@ -524,6 +529,9 @@ class Compiler:
         for st in tree.body:
             if isinstance(st, ast.Assign) and len(st.targets) == 1:
                 tname = dotted(st.targets[0])
+                if tname == "config.rollback_enabled":
+                    self.meta["rollback_enabled"] = self.const_value(st.value) is True
+                    continue
                 if not tname or tname.startswith(("config.", "gui.", "style.", "build.")):
                     continue
                 if isinstance(st.value, ast.Call) and dotted(st.value.func) in (
@@ -2050,6 +2058,10 @@ class Compiler:
                 if name is None:
                     raise Unsupported(f"assignment to {ast.unparse(t)}")
                 names.append(name)
+            if names == ["config.rollback_enabled"]:
+                self.callf("_rollback_enabled", [st.value], line)
+                code.op("POP")
+                return
             if any(nm.startswith(("config.", "preferences.", "_preferences.", "gui."))
                    for nm in names):
                 return
@@ -2115,6 +2127,10 @@ class Compiler:
                 [f"{k.arg}={ast.unparse(k.value)}" for k in call.keywords
                  if k.arg and not k.arg.startswith("_")]
             self.c_pyscreen_show(args[0].value, ", ".join(rest), fn == "renpy.hide_screen", line)
+            return
+        if fn in ("renpy.block_rollback", "renpy.fix_rollback", "renpy.suspend_rollback"):
+            self.callf(fn, args, line)
+            code.op("POP")
             return
         if fn in IGNORED_CALLS:
             return

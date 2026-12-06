@@ -1,4 +1,5 @@
 #include "app.h"
+#include "rollback.h"
 #include "bg.h"
 #include "net.h"
 
@@ -334,6 +335,7 @@ bool save_read(int slot)
     free(vals);
     if (!ok)
         return false;
+    rollback_clear();
     vm->last_char = last_char;
     memcpy(vm->last_text, last_text, sizeof(vm->last_text));
 

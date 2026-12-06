@@ -84,6 +84,7 @@ typedef struct {
 } AtlProg;
 
 typedef struct {
+    bool rollback_supported, rollback_enabled;
     char id[64];
     char dir[256];
     u8 *data;

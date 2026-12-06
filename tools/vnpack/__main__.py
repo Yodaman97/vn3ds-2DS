@@ -1175,6 +1175,13 @@ def main(argv=None, progress=None):
             os.rmdir(os.path.join(out_dir, "pk"))
         except OSError:
             pass
+    # A sidecar keeps unmodified game.bin CRCs and existing saves compatible.
+    import zlib
+    with open(os.path.join(out_dir, "game.bin"), "rb") as f:
+        rollback_crc = zlib.crc32(f.read()) & 0xffffffff
+    with open(os.path.join(out_dir, "rollback.policy"), "w", encoding="ascii") as f:
+        f.write("VN3DS-ROLLBACK-1 %08x %d\n" %
+                (rollback_crc, bool(comp.meta.get("rollback_enabled", True))))
     try:   # for carrying Ren'Py saves over (savemap.py; after the packs, which change game.bin)
         from . import savemap
         savemap.build(comp, fs, out_dir, game_id, title, os.path.abspath(game_dir), sources, warn)

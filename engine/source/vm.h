@@ -35,6 +35,7 @@ typedef struct {
 typedef struct VM {
     const Game *g;
     u32 pc;
+    u32 random_state; /* portable random state included in in-memory rollback */
     Value stack[VM_STACK];
     int sp;
     u32 calls[VM_CALLS];
@@ -96,3 +97,5 @@ void eng_say_begin(void);
  * the VM executes it. */
 extern s32 vm_watch_addr;
 extern bool vm_watch_hit;
+
+void eng_rollback(int mode, bool value);
