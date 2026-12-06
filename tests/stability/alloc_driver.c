@@ -25,7 +25,13 @@ static void run(VM *vm) {
     }
 }
 int main(int argc,char **argv) {
-    assert(argc==2); Game g; char error[256];
+    assert(argc==2);
+    Value assigned = {0}; value_set_str(&assigned, "retained");
+    allocations=0;fail_at=0;value_set_str(&assigned, "replacement");
+    assert(assigned.type==VAL_STR && !strcmp(assigned.str,"retained"));
+    fail_at=-1;value_set_str(&assigned,assigned.str);
+    assert(!strcmp(assigned.str,"retained"));value_free(&assigned);
+    Game g; char error[256];
     allocations=0;assert(game_load(&g,argv[1],"fixture",error,sizeof(error))); int count=allocations;game_free(&g);
     for(int n=0;n<count;n++) {
         allocations=0;fail_at=n;

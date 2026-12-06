@@ -27,9 +27,11 @@ void value_free(Value *v)
 
 void value_set_str(Value *v, const char *s)
 {
+    char *copy = strdup(s ? s : "");
+    if (!copy) { LOG("memory: string assignment allocation failed"); return; }
     value_free(v);
     v->type = VAL_STR;
-    v->str = strdup(s ? s : "");
+    v->str = copy;
 }
 
 static Value v_num(double d) { Value v = {VAL_NUM, d, NULL}; return v; }

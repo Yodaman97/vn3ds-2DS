@@ -23,7 +23,8 @@ No stable release/channel was published.
   insufficient allocation space fail through the existing error/library flow.
 - Script VM: checked variable allocation and allocating string operations,
   safe cleanup after partial initialization, bounded string repetition before
-  integer conversion, and overflow-safe bytecode operand checks.
+  integer conversion, and overflow-safe bytecode operand checks. Direct string
+  assignment retains its old value on allocation failure and accepts self-aliasing.
 - Save loading: checked variable/string allocation before reading into buffers.
   Existing save version and layout remain unchanged.
 - Texture cleanup: replaced the reallocating deferred-free pointer array with
