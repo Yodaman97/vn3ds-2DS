@@ -37,6 +37,8 @@ No stable release/channel was published.
   before allocating/decoding. Existing CVH cleanup paths were reviewed.
 - Audio: reviewed decoder ownership and close paths; bounded repeated corrupt
   Ogg-hole responses, checked PCM length arithmetic and memory-reader overflow.
+  Failed NDSP buffer allocations are freed and sound is disabled without
+  preventing offline play. Music decks already reject unavailable buffers.
 - Game transitions/library return: traced stop/close/unload order through audio,
   video, texture jobs, Python, VM and game data. Added lifecycle/error breadcrumbs
   with version, game, script position and heap/linear-memory statistics.

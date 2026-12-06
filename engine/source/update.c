@@ -117,7 +117,7 @@ void update_configure(bool automatic, bool development)
     if (running) return;
     UPDATE.auto_check = automatic; UPDATE.development = development;
     memset(&manifest, 0, sizeof(manifest)); UPDATE.latest[0] = UPDATE.notes[0] = 0;
-    atomic_store(&UPDATE.state, UPD_IDLE);
+    if (atomic_load(&UPDATE.state) != UPD_DONE) atomic_store(&UPDATE.state, UPD_IDLE);
     char path[400]; snprintf(path, sizeof(path), "%s/fork-update.cfg", E.root);
     FILE *f = fopen(path, "wb");
     if (f) { fprintf(f, "auto=%d\ndevelopment=%d\n", automatic, development); fclose(f); }
