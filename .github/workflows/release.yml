@@ -1,4 +1,4 @@
-# Development milestones only. Produces test artifacts, never publishes a release.
+# Milestone checks plus the exact, already-verified v0.3.4 manual prerelease gate.
 name: Milestone CI
 on:
   push:
@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   engine:
+    if: github.event_name != 'push' || github.event.head_commit.message != 'Publish verified VN3DS-2DS v0.3.4 prerelease'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Must match tools/build/toolchain.env. Includes all required portlibs.
@@ -84,3 +85,45 @@ jobs:
           name: host-test-logs-${{ github.sha }}
           path: build/test-logs/
           if-no-files-found: warn
+
+  publish-verified-v034:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yodaman97/vn3ds-2DS' && github.event.head_commit.message == 'Publish verified VN3DS-2DS v0.3.4 prerelease'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and publish the existing rollback artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Yodaman97/vn3ds-2DS
+          target=270591ea623267ee7b8fa277f3c9d205b909baaa
+          tree=cb22d4fb4d586e9ee634babf7abf2381ef7c4a10
+          test "$(gh api "repos/$repo/git/commits/$target" --jq .tree.sha)" = "$tree"
+          test "$(gh api "repos/$repo/actions/runs/48425959991" --jq .conclusion)" = success
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          gh run download 48425959991 --repo "$repo" --name vn3ds-2ds-v0.3.4-test-0408f3df9951e14c0d43d87378b8e15a24da1d33
+          echo '54631776e084888f727453948623d445f95bdc963d7ff88e886bb16a356019b7  vn3ds.3dsx' | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          grep -Fx 'commit=0408f3df9951e14c0d43d87378b8e15a24da1d33' build-info.txt
+          grep -Fx 'hardware_tested=false' build-info.txt
+          zip -q VN3DS-2DS-v0.3.4.zip vn3ds.3dsx vn3ds.smdh
+          sha256sum vn3ds.3dsx VN3DS-2DS-v0.3.4.zip > VN3DS-2DS-v0.3.4-SHA256SUMS.txt
+          cat > release-notes.md <<'NOTES'
+          Adds B-button rollback for supported VN3DS scripts. Legacy titles or unsupported custom screens may not support rollback.
+
+          Manual install: back up your existing homebrew executable and saved games. Download `vn3ds.3dsx` and replace the existing executable on the SD card, or use the ZIP with the icon file. Leave your games and saves in place.
+
+          The reproducible build and host regression suite passed. The executable identifies itself as `v0.3.4-test` and has not been tested on physical 2DS hardware. This prerelease does not change the stable updater channel.
+
+          [Validation run](https://github.com/Yodaman97/vn3ds-2DS/actions/runs/48425959991)
+          NOTES
+          gh release create v0.3.4 vn3ds.3dsx VN3DS-2DS-v0.3.4.zip VN3DS-2DS-v0.3.4-SHA256SUMS.txt \
+            --repo "$repo" --target "$target" --title 'VN3DS-2DS v0.3.4 — B-button rollback' \
+            --prerelease --notes-file release-notes.md
