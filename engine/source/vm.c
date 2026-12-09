@@ -121,6 +121,7 @@ void vm_init(VM *vm, const Game *g)
 {
     memset(vm, 0, sizeof(*vm));
     vm->g = g;
+    vm->random_state=(u32)rand() | 1u;
     vm->vars = calloc(g->nvars + 1, sizeof(Value));
     vm->state = VM_ENDED;
     if (!vm->vars) fail(vm, "insufficient memory for game variables");
@@ -402,6 +403,12 @@ static Value coll_set(const char *c, const char *key, const Value *v)
     return r;
 }
 
+static u32 random_next(VM *vm)
+{
+    u32 x=vm->random_state?vm->random_state:1;
+    x^=x<<13;x^=x>>17;x^=x<<5;
+    return vm->random_state=x;
+}
 static void callf(VM *vm, u8 fn, u8 nargs)
 {
     Value args[8];
@@ -415,14 +422,17 @@ static void callf(VM *vm, u8 fn, u8 nargs)
     char buf[VM_TEXT];
     switch (fn) {
     case 0: { /* randint */
-        long lo = nargs > 0 ? (long)as_num(&args[0]) : 0;
-        long hi = nargs > 1 ? (long)as_num(&args[1]) : lo;
-        if (hi < lo)
-            hi = lo;
-        r = v_num((double)(lo + rand() % (hi - lo + 1)));
+        double a=nargs?as_num(&args[0]):0,b=nargs>1?as_num(&args[1]):a;
+        s64 lo=isfinite(a)?(s64)fmax(-2147483648.0,fmin(2147483647.0,a)):0;
+        s64 hi=isfinite(b)?(s64)fmax(-2147483648.0,fmin(2147483647.0,b)):lo;
+        if(hi<lo)hi=lo;
+        r=v_num((double)(lo+(s64)((u64)random_next(vm) % (u64)(hi-lo+1))));
         break;
     }
-    case 1: r = v_num((double)rand() / ((double)RAND_MAX + 1.0)); break;
+    case 1: r=v_num((double)random_next(vm)/4294967296.0); break;
+    case 26: eng_rollback(0,false); break; /* block/fix: conservative barrier */
+    case 27: eng_rollback(1,nargs && truthy(&args[0])); break;
+    case 28: eng_rollback(2,nargs && truthy(&args[0])); break;
     case 2:
         r = v_num(nargs && args[0].type == VAL_STR ? (double)utf8_len(args[0].str) : 0);
         break;

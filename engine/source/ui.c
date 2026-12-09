@@ -199,6 +199,18 @@ static float fit_scale(const char *s, float scale, float width)
     return scale;
 }
 
+static u64 hist_serial[HIST_MAX], hist_next;
+u64 ui_hist_checkpoint(void) { return E.hist_n ? hist_serial[E.hist_n-1] : 0; }
+void ui_hist_restore(u64 serial, const HistEntry *last)
+{
+    while(E.hist_n && hist_serial[E.hist_n-1]>serial) E.hist_n--;
+    if(serial) {
+        if(!E.hist_n || hist_serial[E.hist_n-1]!=serial) {E.hist_n=1;hist_serial[0]=serial;}
+        E.hist[E.hist_n-1]=*last;
+    }
+    E.log_scroll=0;
+}
+
 void ui_hist_add(const char *who, u32 color, const char *text, bool extend)
 {
     HistEntry *h;
@@ -207,8 +219,10 @@ void ui_hist_add(const char *who, u32 color, const char *text, bool extend)
     } else {
         if (E.hist_n == HIST_MAX) {
             memmove(&E.hist[0], &E.hist[1], sizeof(HistEntry) * (HIST_MAX - 1));
+            memmove(hist_serial,hist_serial+1,sizeof(u64)*(HIST_MAX-1));
             E.hist_n--;
         }
+        hist_serial[E.hist_n]=++hist_next;
         h = &E.hist[E.hist_n++];
         snprintf(h->who, sizeof(h->who), "%s", who ? who : "");
         h->who_color = color;

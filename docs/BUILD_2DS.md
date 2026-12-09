@@ -1,4 +1,4 @@
-# VN3DS-2DS v0.3.3 development builds
+# VN3DS-2DS v0.3.4 development builds
 
 ## Install the test player
 
@@ -45,7 +45,7 @@ layers' `opt/devkitpro` directory can be extracted into a writable directory.
 Set `DEVKITPRO` to that directory and run the same script. Linux host compatibility
 is required for these tools; the Docker method is the canonical environment.
 
-`VERSION` defaults to `v0.3.3-test`; this branch accepts that, `dev` or `v0.3.3`.
+`VERSION` defaults to `v0.3.4-test`; this branch accepts that, `dev` or `v0.3.4`.
 To reproduce v0.3.2, check out `checkpoints/v0.3.2` and use its own build script.
 The script cleans before compiling, normalizes source and SDK paths in debug info, sets
 `SOURCE_DATE_EPOCH` from the source commit, and compares two clean 3DSX, ELF and

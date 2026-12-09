@@ -1,4 +1,5 @@
 #include "app.h"
+#include "rollback.h"
 #include "diagnostics.h"
 #include "link.h"
 #include "export.h"
@@ -196,6 +197,7 @@ static void start_app(int i, bool resume)
 
 static void unload_game(void)
 {
+    rollback_reset();
     if (!E.loaded)
         return;
     app_autosave();
@@ -823,6 +825,7 @@ void app_shutdown(void)
 
 void app_to_title(void)
 {
+    rollback_clear();
     app_autosave();   /* only does something when leaving a running story */
     talk_end();
     /* with title music the music channel isn't stopped: the title loop takes
@@ -845,8 +848,10 @@ void app_to_title(void)
         eng_play(CH_MUSIC, E.game.title_music, 1, 1.5f, 0.0f);
 }
 
+static float rollback_repeat;
 static void reset_presentation(void)
 {
+    rollback_reset();rollback_repeat=0;
     mstop.on = false;
     stage_clear(&E.stage);
     stage_clear(&E.committed);
@@ -887,6 +892,7 @@ bool app_story_jump(const char *label)
     s32 addr = game_label(&E.game, label);
     if (addr < 0 || !E.loaded)
         return false;
+    rollback_clear();
     E.screen = SCR_GAME;
     E.vm.pc = (u32)addr;
     E.vm.state = VM_RUNNING;
@@ -1128,6 +1134,7 @@ void eng_play(u8 channel, s32 res, u8 flags, float fadein, float fadeout)
     char path[400];
     game_res_path(&E.game, res, path, sizeof(path));
     bool loop = flags & 1, queue = flags & 2;
+    rollback_audio(channel,res,loop,queue);
     u64 t0 = platform_us();
     if (channel == CH_MUSIC && !queue) {
         /* one continuous score: the new track comes in on the beat */
@@ -1151,6 +1158,7 @@ void eng_play(u8 channel, s32 res, u8 flags, float fadein, float fadeout)
 
 void eng_stop(u8 channel, float fadeout)
 {
+    rollback_audio(channel,-1,false,false);
     if (channel >= CH_COUNT)
         return;
     u64 t0 = platform_us();
@@ -1177,10 +1185,14 @@ void eng_window(u8 mode)
 void eng_say_begin(void)
 {
     E.committed = E.stage;
-    if (!E.voice_pending)
+    if (!E.voice_pending) {
         audio_stop(CH_VOICE, 0);
+        rollback_audio(CH_VOICE,-1,false,false);
+    }
     E.voice_pending = false;
 }
+
+void eng_rollback(int mode, bool value) { rollback_control(mode,value); }
 
 /* ---- dialogue ------------------------------------------------------------ */
 
@@ -1209,6 +1221,17 @@ static void prepare_text(void)
         prev[n] = 0;
         E.text_shown = (float)utf8_len(prev);
     }
+}
+
+bool app_rollback(void)
+{
+    if(E.screen!=SCR_GAME || E.overlay!=OV_NONE ||
+       (E.vm.state!=VM_SAY && E.vm.state!=VM_MENU && E.vm.state!=VM_PAUSE)) return false;
+    if(!rollback_restore()) return false;
+    mstop.on=false;predict_due=true;E.say_serial++;
+    prepare_text();E.text_shown=(float)E.text_cps_len;E.text_done=true;
+    if(E.vm.state==VM_SAY) talk_begin();
+    return true;
 }
 
 static void run_vm(void)
@@ -1287,6 +1310,7 @@ void app_choose(int i)
 {
     if (E.vm.state != VM_MENU || i < 0 || i >= E.vm.nchoices)
         return;
+    talk_end();rollback_capture();
     char line[300];
     snprintf(line, sizeof(line), "> %s", E.vm.choices[i].text);
     ui_hist_add("", 0xAAAAAAFF, line, false);
@@ -1316,6 +1340,7 @@ static void game_update(const Input *in, float dt)
 {
     VM *vm = &E.vm;
     if (E.overlay != OV_NONE) {
+        rollback_repeat=0;
         ui_overlay_input(in);
         return;
     }
@@ -1335,6 +1360,16 @@ static void game_update(const Input *in, float dt)
         return;
     }
     bool interacting = vm->state == VM_SAY || vm->state == VM_MENU || vm->state == VM_PAUSE;
+    if(!(in->held & KEY_B_)) rollback_repeat=0;
+    if(interacting && (in->down & KEY_B_)) {
+        if(!app_rollback()) app_toast(rollback_reason());
+        rollback_repeat=.45f;return;
+    }
+    if(interacting && (in->held & KEY_B_)) {
+        rollback_repeat-=dt;
+        if(rollback_repeat<=0) {app_rollback();rollback_repeat=.15f;}
+        return;
+    }
     if (interacting && (in->down & KEY_Y_ || (vm->state == VM_SAY && in->down & KEY_UP_))) {
         E.overlay = OV_LOG;
         E.log_scroll = 0;
@@ -1383,6 +1418,7 @@ static void game_update(const Input *in, float dt)
             bool advance = click || E.skip || (vm->say_flags & SAY_NOWAIT) ||
                            (E.auto_mode && E.auto_timer >= wait && !audio_playing(CH_VOICE));
             if (advance) {
+                talk_end();rollback_capture();
                 vm_resume(vm);
                 run_vm();
             }

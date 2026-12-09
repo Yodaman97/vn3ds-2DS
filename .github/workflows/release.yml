@@ -2,7 +2,8 @@
 name: Milestone CI
 on:
   push:
-    branches: ['**']
+    # Validate PR branches through pull_request instead of also building on push.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -24,7 +25,7 @@ jobs:
           sh tools/build/build_3ds.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vn3ds-2ds-v0.3.3-test-${{ github.sha }}
+          name: vn3ds-2ds-v0.3.4-test-${{ github.sha }}
           path: build/artifacts/
           if-no-files-found: error
           retention-days: 90
@@ -45,8 +46,10 @@ jobs:
           pkg-config --exists ogg vorbisfile
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: vn3ds-2ds-v0.3.3-test-${{ github.sha }}
+          name: vn3ds-2ds-v0.3.4-test-${{ github.sha }}
           path: engine
+      - name: Prepare test logs
+        run: mkdir -p build/test-logs
       - name: Foundation regressions
         run: |
           python tests/test_foundation.py
@@ -54,10 +57,11 @@ jobs:
           python tests/test_stability.py
           python tests/test_gfx_init.py
           python tests/test_audio_init.py
+          python tests/test_rollback.py
+          VN_ROLLBACK_SANITIZE=1 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python tests/test_rollback.py
       - name: Existing engine and converter tests
         run: |
           set -o pipefail
-          mkdir -p build/test-logs
           sh tests/run_tests.sh 2>&1 | tee build/test-logs/engine.log
       - name: Snapshot routes
         if: success() || failure()

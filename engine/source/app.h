@@ -296,3 +296,8 @@ void home_reset(void);   /* the game list changed */
 void app_home_refresh_loaded(void);   /* re-reads where the open game was left */
 /* A picture in a .thm file (snapshots, covers), or NULL. */
 GfxTex *app_load_thm(const char *path);
+
+/* In-memory rollback does not change the save format. */
+bool app_rollback(void);
+u64 ui_hist_checkpoint(void);
+void ui_hist_restore(u64 serial, const HistEntry *last);

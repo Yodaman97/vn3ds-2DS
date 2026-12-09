@@ -200,3 +200,5 @@ void mg_sound_loop(const char *name);
 #define MG_WHITE RGBA(255, 255, 255, 255)
 #define MG_INK RGBA(30, 28, 40, 255)
 #define MG_GOLD RGBA(255, 210, 110, 255)
+
+bool pys_rollback_safe(void);
