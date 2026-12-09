@@ -43,13 +43,20 @@ _RUNTIME_FEATURES = re.compile(
     r"viewport|vpgrid|bar|vbar|input|use|drag|draggroup|mousearea)\b")
 
 
+# Ren'Py choice objects carry a live caption and action. The static menu
+# extractor cannot recover either from an attribute reference.
+_CHOICE_OBJECT_BUTTON = re.compile(
+    r"^textbutton\s+(?P<item>[A-Za-z_]\w*)\.caption\s+action\s+"
+    r"(?P=item)\.action(?=\s|:|$)")
+
+
 def needs_runtime(body):
     """Does a screen use more than buttons that Jump / Call / Return?"""
     for ln in _walk(body):
         t = ln.text
         if t.startswith(("$", "for ", "default ", "python", "while ")):
             return True
-        if _RUNTIME_FEATURES.search(t):
+        if _RUNTIME_FEATURES.search(t) or _CHOICE_OBJECT_BUTTON.match(t):
             return True
     return False
 

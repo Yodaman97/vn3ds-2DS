@@ -62,6 +62,17 @@ def main():
     check("_ui.timer(0.5, repeat=True" in code and "with _ui.frame(xysize=(100, 100)" in code,
           "displayables as calls, containers as with blocks")
 
+    # Buttons sourced from choice objects must not get guessed labels/actions.
+    from vnpack.pyscreens import needs_runtime
+    src = ("screen replies(first, second):\n"
+           "    textbutton first.caption action first.action\n"
+           "    textbutton second.caption action second.action\n")
+    node = rpy.parse_file(src, "reply.rpy")[0]
+    check(needs_runtime(node.body), "indirect choice captions and actions use the screen runtime")
+    static = rpy.parse_file('screen replies():\n    textbutton "Close" action Return(1)\n',
+                            "reply.rpy")[0]
+    check(not needs_runtime(static.body), "literal return buttons retain their static menu path")
+
     # -- story variables in init python functions
     tree = Resolver({"score"}, module=True).run(ast.parse(
         "score = 5\nclass A:\n    def win(self):\n        global score\n        score += 1\n"))
