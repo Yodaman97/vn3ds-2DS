@@ -2,7 +2,8 @@
 name: Milestone CI
 on:
   push:
-    branches: ['**']
+    # Validate PR branches through pull_request instead of also building on push.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -47,6 +48,8 @@ jobs:
         with:
           name: vn3ds-2ds-v0.3.4-test-${{ github.sha }}
           path: engine
+      - name: Prepare test logs
+        run: mkdir -p build/test-logs
       - name: Foundation regressions
         run: |
           python tests/test_foundation.py
@@ -59,7 +62,6 @@ jobs:
       - name: Existing engine and converter tests
         run: |
           set -o pipefail
-          mkdir -p build/test-logs
           sh tests/run_tests.sh 2>&1 | tee build/test-logs/engine.log
       - name: Snapshot routes
         if: success() || failure()

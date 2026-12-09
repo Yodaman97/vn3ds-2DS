@@ -3,15 +3,38 @@
 #undef main
 #include "../../engine/source/rollback.h"
 #include <assert.h>
-static int fail_alloc=-1,alloc_count;
+#include <pthread.h>
+/* Snapshot capture runs on the caller, while background audio and file work
+ * can allocate concurrently. Only count and fail allocations on the caller. */
+static _Thread_local int fail_alloc=-1,alloc_count;
 void *__real_calloc(size_t,size_t);
 char *__real_strdup(const char*);
 void *__wrap_calloc(size_t n,size_t z){if(fail_alloc>=0 && alloc_count++==fail_alloc)return NULL;return __real_calloc(n,z);}
 char *__wrap_strdup(const char*s){if(fail_alloc>=0 && alloc_count++==fail_alloc)return NULL;return __real_strdup(s);}
+static void *allocation_on_worker(void *arg)
+{
+ (void)arg;
+ void *p=__wrap_calloc(1,1);
+ assert(p);
+ free(p);
+ return NULL;
+}
+static void test_fault_isolation(void)
+{
+ pthread_t worker;
+ alloc_count=0;fail_alloc=0;
+ assert(!pthread_create(&worker,NULL,allocation_on_worker,NULL));
+ assert(!pthread_join(worker,NULL));
+ assert(!alloc_count);
+ assert(!__wrap_calloc(1,1));
+ assert(alloc_count==1);
+ fail_alloc=-1;
+}
 static void key(u32 k){Input i={0};i.down=i.held=k;app_update(&i,1.0f/60);bg_idle();}
 static void next(void){E.text_done=true;key(KEY_A_);}
 static void say(const char *s){assert(E.vm.state==VM_SAY);if(strcmp(E.vm.say_text,s)){fprintf(stderr,"Expected %s, got %s\n",s,E.vm.say_text);abort();}}
 int main(int argc,char **argv){
+ test_fault_isolation();
  assert(argc==3 || argc==4);snprintf(root_dir,sizeof(root_dir),"%s",argv[2]);mkdir(root_dir,0755);
  gfx_init();audio_init();app_init(argv[1]);assert(E.loaded);app_new_game();
  if(argc==4){assert(!E.game.rollback_supported || !E.game.rollback_enabled);next();assert(!app_rollback());app_shutdown();audio_exit();gfx_exit();puts("PASS: policy fails closed while gameplay continues");return 0;}
